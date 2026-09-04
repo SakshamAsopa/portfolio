@@ -1,0 +1,474 @@
+@import "tailwindcss";
+
+/* ─── Scroll animation initial values (prevents FOUC) ─────── */
+:root {
+  --orb1-y: 0px;
+  --orb2-y: 0px;
+  --orb3-y: 0px;
+}
+
+/* ─── Global ────────────────────────────────────────────────── */
+:root {
+  --font-sora: 'Sora', sans-serif;
+  --font-space: 'Space Grotesk', sans-serif;
+}
+
+* {
+  font-family: var(--font-space);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.font-sora {
+  font-family: var(--font-sora);
+}
+
+.font-space {
+  font-family: var(--font-space);
+}
+
+/* ─── Custom scrollbar ─────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: #080810;
+}
+::-webkit-scrollbar-thumb {
+  background: #dc2626;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ef4444;
+}
+
+/* ─── Hero keyframes ───────────────────────────────────────── */
+
+@keyframes kenBurns {
+  from { transform: scale(1.12); }
+  to   { transform: scale(1); }
+}
+
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes navDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─── Arc keyframes ────────────────────────────────────────── */
+
+@keyframes popIn {
+  0%   { transform: scale(0.4); }
+  70%  { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pulseRing {
+  0%   { transform: scale(1);    opacity: 0.35; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes arcFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes arcDash {
+  from { stroke-dashoffset: var(--len); }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* ─── Section / content keyframes ─────────────────────────── */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes shineSlide {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}
+
+@keyframes scanline {
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 100vh; }
+}
+
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.6; }
+  50%       { opacity: 1; }
+}
+
+@keyframes borderFlow {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ─── Animation utility classes ────────────────────────────── */
+
+.hero-rise {
+  opacity: 0;
+  animation: heroRise 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.nav-drop {
+  opacity: 0;
+  animation: navDrop 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+}
+
+.arc-line {
+  stroke-dasharray: var(--len);
+  stroke-dashoffset: var(--len);
+  animation: arcDash 1.6s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.arc-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: popIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.arc-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulseRing 2.8s ease-in-out infinite;
+}
+
+.arc-text {
+  opacity: 0;
+  animation: arcFadeIn 0.7s ease forwards;
+}
+
+/* Section reveal — applied via JS IntersectionObserver */
+.reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  filter: blur(4px);
+  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+              filter 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+/* Stagger helper — set via inline style delay */
+.reveal-child {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-child.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Glass card */
+.glass-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+.glass-card:hover {
+  border-color: rgba(220, 38, 38, 0.35);
+  box-shadow: 0 0 32px rgba(220, 38, 38, 0.12), 0 8px 32px rgba(0,0,0,0.4);
+  transform: translateY(-2px);
+}
+
+.glass-card-cyan:hover {
+  border-color: rgba(6, 182, 212, 0.35);
+  box-shadow: 0 0 32px rgba(6, 182, 212, 0.12), 0 8px 32px rgba(0,0,0,0.4);
+  transform: translateY(-2px);
+}
+
+/* Scanline overlay */
+.scanlines::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(0, 0, 0, 0.04) 3px,
+    rgba(0, 0, 0, 0.04) 4px
+  );
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* Glow text */
+.glow-red {
+  text-shadow: 0 0 20px rgba(220, 38, 38, 0.6), 0 0 40px rgba(220, 38, 38, 0.3);
+}
+
+.glow-cyan {
+  text-shadow: 0 0 20px rgba(6, 182, 212, 0.6), 0 0 40px rgba(6, 182, 212, 0.3);
+}
+
+/* Timeline line */
+.timeline-line {
+  background: linear-gradient(to bottom, #dc2626, #06b6d4, transparent);
+}
+
+/* Skill tag */
+.skill-tag {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: all 0.2s ease;
+}
+
+.skill-tag:hover {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.4);
+  color: #fca5a5;
+}
+
+/* Section label */
+.section-label {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: #dc2626;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+/* ─── Reduced motion ───────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .hero-rise,
+  .nav-drop,
+  .arc-line,
+  .arc-dot,
+  .arc-ring,
+  .arc-text,
+  .reveal,
+  .reveal-child {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+    filter: none !important;
+    transition: none !important;
+  }
+
+  /* Restore scroll-driven hidden elements */
+  #about-left, #about-right, #about-label,
+  #exp-label, #proj-label, #skills-label,
+  [data-scroll-exp], [data-scroll-card], [data-scroll-skill],
+  #contact-heading, #contact-sub, #contact-cta, #contact-footer {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* ─── Scroll-animated elements: initial hidden state ──────── */
+/* (ScrollEngine sets these to correct values on first frame)  */
+#about-left, #about-right, #about-label,
+#exp-label, [data-scroll-exp],
+#proj-label, [data-scroll-card],
+#skills-label, [data-scroll-skill],
+#contact-heading, #contact-sub, #contact-cta, #contact-footer {
+  opacity: 0;
+}
+
+/* ─── Background depth orbs ────────────────────────────────── */
+.bg-orb {
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Large red-tinted orb — top left, slowest parallax */
+.bg-orb-1 {
+  width: 720px;
+  height: 720px;
+  top: -8%;
+  left: -18%;
+  background: radial-gradient(circle at center,
+    rgba(140, 0, 40, 0.14) 0%,
+    rgba(80,  0, 25, 0.06) 45%,
+    transparent 72%
+  );
+  filter: blur(55px);
+  transform: translateY(calc(-1 * var(--orb1-y, 0px)));
+  z-index: 0;
+}
+
+/* Medium deep-blue orb — right side, medium parallax */
+.bg-orb-2 {
+  width: 540px;
+  height: 540px;
+  top: 38%;
+  right: -12%;
+  background: radial-gradient(circle at center,
+    rgba(10, 50, 200, 0.11) 0%,
+    rgba(5,  25, 130, 0.05) 50%,
+    transparent 75%
+  );
+  filter: blur(70px);
+  transform: translateY(calc(-1 * var(--orb2-y, 0px)));
+  z-index: 0;
+}
+
+/* Small violet orb — center-lower, fastest parallax */
+.bg-orb-3 {
+  width: 380px;
+  height: 380px;
+  top: 68%;
+  left: 28%;
+  background: radial-gradient(circle at center,
+    rgba(90, 0, 160, 0.09) 0%,
+    rgba(50, 0, 100, 0.04) 55%,
+    transparent 75%
+  );
+  filter: blur(90px);
+  transform: translateY(calc(-1 * var(--orb3-y, 0px)));
+  z-index: 0;
+}
+
+/* ─── 3D perspective container for project cards ──────────── */
+.perspective-cards {
+  perspective: 900px;
+  perspective-origin: 50% 30%;
+}
+
+/* ─── GPU compositing hints ────────────────────────────────── */
+#hero-title, #hero-subtitle, #hero-eyebrow,
+#hero-cta-group, #hero-bg1, #hero-bg2, #hero-arc {
+  will-change: transform, opacity, filter;
+}
+
+[data-scroll-card], [data-scroll-exp], [data-scroll-skill] {
+  will-change: transform, opacity;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PREMIUM TEXT ANIMATIONS
+═══════════════════════════════════════════════════════════════ */
+
+/* Reusable animated wrapper classes */
+.word-wrapper, .char-wrapper {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+/* Base initial state */
+.word-inner, .char-inner {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(100%) scale(0.95);
+  filter: blur(10px);
+  will-change: transform, opacity, filter;
+  transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+              filter 0.8s ease-out;
+}
+
+/* Final state applied when .revealed class is present on a parent wrapper */
+.revealed .word-inner, .revealed .char-inner {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+}
+
+/* ─── Glow Highlights ─── */
+.highlight-glow {
+  position: relative;
+  display: inline-block;
+  color: white;
+  transition: color 0.4s ease, text-shadow 0.4s ease;
+}
+
+.highlight-glow.revealed {
+  animation: glow-pulse 2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* The actual glow pseudo-element */
+.highlight-glow::after {
+  content: '';
+  position: absolute;
+  inset: -4px -8px;
+  background: radial-gradient(circle, var(--glow-color, rgba(120, 100, 255, 0.15)) 0%, transparent 70%);
+  opacity: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 0.8s ease;
+}
+
+.highlight-glow.revealed::after {
+  opacity: 1;
+}
+
+@keyframes glow-pulse {
+  0% {
+    color: white;
+    text-shadow: 0 0 0px transparent;
+    transform: scale(0.98);
+  }
+  30% {
+    color: #fff;
+    text-shadow: 0 0 15px var(--glow-color, rgba(120, 100, 255, 0.6));
+    transform: scale(1.02);
+  }
+  100% {
+    color: white;
+    text-shadow: 0 0 8px var(--glow-color, rgba(120, 100, 255, 0.3));
+    transform: scale(1);
+  }
+}
+
+/* Disables animations for a11y */
+@media (prefers-reduced-motion: reduce) {
+  .word-inner, .char-inner {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .highlight-glow.revealed {
+    animation: none !important;
+  }
+}
