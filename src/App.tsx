@@ -512,7 +512,7 @@ function About() {
               </div>
               <div>
                 <p className="text-white font-semibold text-sm">AWS Certified ML Engineer – Associate</p>
-                <p className="text-gray-500 text-xs mt-0.5">MLA-C01 · Amazon Web Services · <a href="https://www.credly.com/badges/e5d146c6-eb02-46b2-906a-d97bc8098603/public_url" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors duration-200 underline">
+                <p className="text-gray-500 text-xs mt-0.5">MLA-C01 · Amazon Web Services · <a href="https://www.credly.com/badges/e5d146c6-eb02-46b2-906a-d97bc8098603/public_url" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors duration-200 underline">
                   Verified on Credly
                 </a></p>
               </div>
