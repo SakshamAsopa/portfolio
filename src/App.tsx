@@ -1,27 +1,25 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Menu, X } from 'lucide-react';
+//import { Menu, X } from 'lucide-react';
 import ParticleTrail from './ParticleTrail';
 import ScrollEngine from './ScrollEngine';
 import emailjs from '@emailjs/browser';
 import { AnimatedChar, AnimatedWord, HighlightedKeyword } from './TextAnimations';
 import FloatingNav from './FloatingNav';
+import HeroBG from './HeroBG';
 
 /* ═══════════════════════════════════════════════════════════════
    CONSTANTS & DATA
 ═══════════════════════════════════════════════════════════════ */
 
-const BG_IMAGE_1 =
-  'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260609_125121_afb71ce9-9c64-4c54-90b5-c89c0764c052.png&w=1920&q=85';
-const BG_IMAGE_2 =
-  'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260609_135737_0da59642-725b-451a-997b-b0283d95a42a.png&w=1280&q=85';
 
-const NAV_LINKS = [
-  { label: 'About', href: '#about' },
-  { label: 'Experience', href: '#experience' },
-  { label: 'Projects', href: '#projects' },
-  { label: 'Skills', href: '#skills' },
-  { label: 'Contact', href: '#contact' },
-];
+
+// const NAV_LINKS = [
+//   { label: 'About', href: '#about' },
+//   { label: 'Experience', href: '#experience' },
+//   { label: 'Projects', href: '#projects' },
+//   { label: 'Skills', href: '#skills' },
+//   { label: 'Contact', href: '#contact' },
+// ];
 
 // ── Arc stats (hero) ──────────────────────────────────────────
 const ARC_CX = -110;
@@ -208,90 +206,7 @@ function ArcStats() {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   NAVBAR
-═══════════════════════════════════════════════════════════════ */
 
-function Navbar() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState('');
-
-  // Track active section via scroll
-  useEffect(() => {
-    const ids = NAV_LINKS.map(l => l.href.replace('#', ''));
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach(e => { if (e.isIntersecting) setActiveSection(e.target.id); });
-      },
-      { threshold: 0.3 }
-    );
-    ids.forEach(id => { const el = document.getElementById(id); if (el) observer.observe(el); });
-    return () => observer.disconnect();
-  }, []);
-
-  const handleNav = (href: string) => {
-    setMenuOpen(false);
-    document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  return (
-    <>
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between md:justify-center p-4 sm:p-5" aria-label="Main navigation">
-        {/* Desktop pill */}
-        <div className="nav-drop hidden md:flex bg-black/60 backdrop-blur-md rounded-full pl-3 pr-2 py-2 items-center gap-1">
-          <svg width="22" height="22" viewBox="0 0 256 256" fill="white" aria-label="Logo" className="flex-shrink-0 mr-1">
-            <path d="M 256 64 L 256 128 L 192.5 128 L 160 95 L 128 64 L 96 95 L 63.5 128 L 64 128 L 128 192 L 128 256 L 64.5 256 L 32 223 L 0 192 L 0 64 L 64 0 L 192 0 Z M 256 192 L 256 256 L 192.5 256 L 160 223 L 128 192 L 128 128 L 192 128 Z" />
-          </svg>
-          {NAV_LINKS.map((link, i) => (
-            <button key={link.label} id={`nav-link-${i}`}
-              onClick={() => handleNav(link.href)}
-              className={`text-sm font-medium px-3 py-1.5 rounded-full transition-colors hover:bg-white/10 hover:text-white ${activeSection === link.href.replace('#', '') ? 'text-white bg-white/10' : 'text-gray-300'
-                }`}>
-              {link.label}
-            </button>
-          ))}
-          <button id="nav-cta-desktop"
-            onClick={() => handleNav('#contact')}
-            className="bg-white text-gray-900 text-sm font-semibold px-5 py-1.5 rounded-full hover:bg-gray-100 transition-colors ml-1">
-            Connect
-          </button>
-        </div>
-
-        {/* Mobile: logo + hamburger */}
-        <div className="nav-drop flex md:hidden bg-black/60 backdrop-blur-md rounded-full p-2">
-          <svg width="22" height="22" viewBox="0 0 256 256" fill="white" aria-label="Logo">
-            <path d="M 256 64 L 256 128 L 192.5 128 L 160 95 L 128 64 L 96 95 L 63.5 128 L 64 128 L 128 192 L 128 256 L 64.5 256 L 32 223 L 0 192 L 0 64 L 64 0 L 192 0 Z M 256 192 L 256 256 L 192.5 256 L 160 223 L 128 192 L 128 128 L 192 128 Z" />
-          </svg>
-        </div>
-        <button id="nav-hamburger" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen}
-          aria-label="Toggle menu"
-          className="nav-drop flex md:hidden bg-black/60 backdrop-blur-md rounded-full p-2 text-white">
-          {menuOpen ? <X size={22} /> : <Menu size={22} />}
-        </button>
-      </nav>
-
-      {/* Mobile dropdown */}
-      {menuOpen && (
-        <div className="fixed top-0 left-0 right-0 z-40 bg-[#080810] border-b border-white/10 pt-16 pb-6 px-5 shadow-lg md:hidden">
-          <nav aria-label="Mobile navigation">
-            {NAV_LINKS.map((link, i) => (
-              <button key={link.label} id={`mobile-link-${i}`}
-                className="block w-full text-left text-gray-300 py-3 border-b border-white/10 text-sm font-medium hover:text-white transition-colors"
-                onClick={() => handleNav(link.href)}>
-                {link.label}
-              </button>
-            ))}
-            <button id="nav-cta-mobile"
-              className="mt-5 w-full bg-red-600 text-white text-sm font-semibold px-5 py-3 rounded-full hover:bg-red-500 transition-colors"
-              onClick={() => handleNav('#contact')}>
-              Connect
-            </button>
-          </nav>
-        </div>
-      )}
-    </>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════
    HERO
@@ -299,7 +214,6 @@ function Navbar() {
 
 function Hero() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const revealDivRef = useRef<HTMLDivElement>(null);
   const patternRef = useRef<SVGPatternElement>(null);
   const rafRef = useRef<number>(0);
 
@@ -309,7 +223,11 @@ function Hero() {
   const targetGrid = useRef({ x: 0, y: 0 });
 
   const onMouseMove = useCallback((e: MouseEvent) => {
-    targetCursor.current = { x: e.clientX, y: e.clientY };
+    if ((e.target as HTMLElement)?.closest('nav')) {
+      targetCursor.current = { x: -999, y: -999 };
+    } else {
+      targetCursor.current = { x: e.clientX, y: e.clientY };
+    }
     const nx = e.clientX / window.innerWidth;
     const ny = e.clientY / window.innerHeight;
     targetGrid.current = { x: (nx - 0.5) * 16, y: (ny - 0.5) * 16 };
@@ -328,35 +246,6 @@ function Hero() {
         patternRef.current.setAttribute('y', String(gridOffset.current.y));
       }
 
-      const canvas = canvasRef.current;
-      const revealDiv = revealDivRef.current;
-      if (canvas && revealDiv) {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.clearRect(0, 0, w, h);
-          const cx = smoothCursor.current.x;
-          const cy = smoothCursor.current.y;
-          if (cx > -500) {
-            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 260);
-            grad.addColorStop(0, 'rgba(0,0,0,1)');
-            grad.addColorStop(0.4, 'rgba(0,0,0,1)');
-            grad.addColorStop(0.6, 'rgba(0,0,0,0.75)');
-            grad.addColorStop(0.75, 'rgba(0,0,0,0.4)');
-            grad.addColorStop(0.88, 'rgba(0,0,0,0.12)');
-            grad.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, w, h);
-          }
-          const url = canvas.toDataURL();
-          revealDiv.style.maskImage = `url("${url}")`;
-          (revealDiv.style as unknown as Record<string, string>)['-webkit-mask-image'] = `url("${url}")`;
-          revealDiv.style.maskSize = '100% 100%';
-          (revealDiv.style as unknown as Record<string, string>)['-webkit-mask-size'] = '100% 100%';
-        }
-      }
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -379,16 +268,8 @@ function Hero() {
 
       <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
 
-      {/* Base image — scroll-driven scale+blur by ScrollEngine */}
-      <div id="hero-bg1"
-        className="absolute inset-0 bg-center bg-cover"
-        style={{ zIndex: 10, backgroundImage: `url("${BG_IMAGE_1}")`, transformOrigin: 'center center' }}
-        aria-hidden="true" />
-
-      {/* Reveal image */}
-      <div id="hero-bg2" ref={revealDivRef} className="absolute inset-0 bg-center bg-cover"
-        style={{ zIndex: 30, backgroundImage: `url("${BG_IMAGE_2}")`, maskImage: 'none', WebkitMaskImage: 'none', transformOrigin: 'center center' }}
-        aria-hidden="true" />
+      {/* Animated neural-net background */}
+      <HeroBG />
 
       {/* Arc stats */}
       <ArcStats />

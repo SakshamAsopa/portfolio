@@ -1,28 +1,27 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { Home, User, Layers, Briefcase, Mail, Cpu, Menu, X } from 'lucide-react';
 
 export default function FloatingNav() {
   const [activeSection, setActiveSection] = useState('home');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [isVisible, setIsVisible] = useState(false);
-  const [navVisible, setNavVisible] = useState(true);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [lastScrollY, setLastScrollY] = useState(0);
-  const [isAtTop, setIsAtTop] = useState(true);
+
+  const lastScrollYRef = useRef(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [highlightStyle, setHighlightStyle] = useState({ left: 0, width: 0, opacity: 0 });
 
-  const navItems = [
+  const navItems = useMemo(() => [
     { id: 'home', icon: Home, label: 'Home' },
     { id: 'about', icon: User, label: 'About' },
     { id: 'experience', icon: Briefcase, label: 'Experience' },
     { id: 'projects', icon: Layers, label: 'What I have built' },
     { id: 'skills', icon: Cpu, label: 'Tech Stack' },
     { id: 'contact', icon: Mail, label: 'Contact' },
-  ];
+  ], []);
 
   // Entry animation
   useEffect(() => {
@@ -35,34 +34,26 @@ export default function FloatingNav() {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
 
-      // Hide on scroll down, show on scroll up
-      if (currentScrollY > lastScrollY + 20 && currentScrollY > 100) {
-        setNavVisible(false);
-      } else if (currentScrollY < lastScrollY - 20 || currentScrollY < 100) {
-        setNavVisible(true);
-      }
-      setLastScrollY(currentScrollY);
-      setIsAtTop(currentScrollY < 100);
-
-      // Spy on sections
-      let current = '';
-      for (const item of navItems) {
-        const section = document.getElementById(item.id);
-        if (section) {
-          const rect = section.getBoundingClientRect();
-          if (rect.top <= window.innerHeight / 2 && rect.bottom >= window.innerHeight / 2) {
-            current = item.id;
+      setActiveSection(prev => {
+        let current = prev;
+        for (const item of navItems) {
+          const section = document.getElementById(item.id);
+          if (section) {
+            const rect = section.getBoundingClientRect();
+            if (rect.top <= window.innerHeight / 2 && rect.bottom >= window.innerHeight / 2) {
+              current = item.id;
+            }
           }
         }
-      }
-      if (current && current !== activeSection) {
-        setActiveSection(current);
-      }
+        return current;
+      });
+
+      lastScrollYRef.current = currentScrollY;
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [lastScrollY, activeSection, navItems]);
+  }, [navItems]);
 
   // Update morphing highlight
   useEffect(() => {
@@ -146,7 +137,7 @@ export default function FloatingNav() {
                     itemsRef.current[index]!.style.transform = `translate(${x}px, ${y}px) scale(1.15)`;
                   }
                 }}
-                onMouseLeave={(e) => {
+                onMouseLeave={() => {
                   if (itemsRef.current[index]) {
                     itemsRef.current[index]!.style.transform = '';
                   }
@@ -182,7 +173,7 @@ export default function FloatingNav() {
                 itemsRef.current[idx]!.style.transform = `translate(${x}px, ${y}px) scale(1.15)`;
               }
             }}
-            onMouseLeave={(e) => {
+            onMouseLeave={() => {
               const idx = navItems.length;
               if (itemsRef.current[idx]) {
                 itemsRef.current[idx]!.style.transform = '';
