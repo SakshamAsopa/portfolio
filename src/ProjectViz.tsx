@@ -21,11 +21,11 @@ function Forecast() {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full" aria-hidden="true">
       <polygon points={[...up, ...lo].join(' ')} fill="var(--accent)" opacity="0.12" />
-      <path d={hist} fill="none" stroke="var(--fg)" strokeOpacity="0.55" strokeWidth="1.5" className="draw" style={{ '--len': 520 } as React.CSSProperties} pathLength={520} />
+      <path d={hist} fill="none" stroke="var(--fg)" strokeOpacity="0.55" strokeWidth="1.5" />
       <path d={fc} fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="4 4" />
       <line x1={x(split)} x2={x(split)} y1="14" y2={H - 14} stroke="var(--line-strong)" strokeDasharray="2 3" />
-      <text x={x(split) - 6} y="22" textAnchor="end" className="font-mono" fontSize="9" fill="var(--faint)">history</text>
-      <text x={x(split) + 6} y="22" className="font-mono" fontSize="9" fill="var(--accent)">forecast ± CI</text>
+      <text x={x(split) - 6} y="22" textAnchor="end" className="font-mono" fontSize="11" fill="var(--faint)">history</text>
+      <text x={x(split) + 6} y="22" className="font-mono" fontSize="11" fill="var(--accent)">forecast ± CI</text>
       <circle cx={x(split)} cy={ys[split]} r="3.5" fill="var(--accent)" />
     </svg>
   );
@@ -54,7 +54,7 @@ function Classifier() {
         const y = 26 + i * 30;
         return (
           <g key={i}>
-            <text x="190" y={y + 9} className="font-mono" fontSize="9" fill="var(--faint)">{labels[i]}</text>
+            <text x="190" y={y + 9} className="font-mono" fontSize="11" fill="var(--faint)">{labels[i]}</text>
             <rect x="250" y={y} width="130" height="10" rx="2" fill="var(--surface-hover)" />
             <rect x="250" y={y} width={130 * v} height="10" rx="2" fill={i === 2 ? 'var(--accent)' : 'var(--muted)'} opacity={i === 2 ? 1 : 0.45} />
           </g>
@@ -76,7 +76,7 @@ function Scatter() {
       {pts.map((p, i) => (
         <circle key={i} cx={p.x} cy={p.y} r="3" fill="var(--accent-2)" opacity={0.35 + (i % 5) * 0.12} />
       ))}
-      <text x="24" y="18" className="font-mono" fontSize="9" fill="var(--faint)">predicted vs actual · R² ≈ 0.70</text>
+      <text x="24" y="18" className="font-mono" fontSize="11" fill="var(--faint)">predicted vs actual · R² ≈ 0.70</text>
     </svg>
   );
 }

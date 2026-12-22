@@ -10,6 +10,7 @@ import {
 } from './data';
 import Playground from './Playground';
 import ViewToggle from './ViewToggle';
+import MobileBar from './MobileBar';
 import { useView } from './view';
 import Nav from './Nav';
 import Terminal from './Terminal';
@@ -20,6 +21,13 @@ import { GithubIcon, LinkedinIcon, Logo, SectionHeader } from './ui';
 import { goTo, prefersReducedMotion } from './lib';
 
 const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties;
+
+const CREDS = [
+  { mark: 'MSS', name: 'Moresco Software', sub: 'ML Engineer · 2026 –' },
+  { mark: 'ISI', name: 'Indian Statistical Inst.', sub: 'Research Intern · 2025' },
+  { mark: 'AWS', name: 'AWS Certified', sub: 'ML Engineer – Associate' },
+  { mark: 'B.T', name: 'GCECT Kolkata', sub: 'B.Tech IT · CGPA 8.67' },
+];
 
 /* ═══════════════════════════════════════════════════════════════
    Global behaviours: scroll reveal + card spotlight
@@ -209,6 +217,22 @@ function Hero() {
             </div>
           ))}
         </dl>
+
+        {/* Credibility strip */}
+        <div className="rise mt-6 sm:mt-8" style={d(520)}>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-faint mb-3">experience &amp; credentials</p>
+          <ul className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
+            {CREDS.map((c) => (
+              <li key={c.name} className="flex items-center gap-3 rounded-xl border border-line bg-bg-elev/40 backdrop-blur px-3 py-3">
+                <span className="w-9 h-9 shrink-0 rounded-lg border border-line-strong bg-surface grid place-items-center font-mono text-[10px] font-medium text-fg tracking-tight">{c.mark}</span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] leading-tight text-fg truncate">{c.name}</span>
+                  <span className="block mt-0.5 text-[11px] text-faint truncate">{c.sub}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );
@@ -401,12 +425,25 @@ function Projects() {
               <article
                 key={p.slug}
                 id={`project-${p.slug}`}
-                className={`reveal card spot group flex flex-col overflow-hidden hover:border-line-strong scroll-mt-24 ${featured ? 'md:col-span-2 md:grid md:grid-cols-[1.15fr_1fr]' : ''}`}
+                className={`reveal card spot group flex flex-col overflow-hidden hover:border-line-strong scroll-mt-24 ${featured ? 'featured-ring md:col-span-2 md:grid md:grid-cols-[1.15fr_1fr]' : ''}`}
                 style={d((i % 2) * 80)}
               >
-                <div className={`relative border-line bg-bg-sunk/60 ${featured ? 'md:border-r md:order-2 border-b md:border-b-0 min-h-[220px]' : 'border-b h-44'}`}>
+                {featured && <span className="ring" aria-hidden="true" />}
+                <div className={`relative border-line bg-bg-sunk/60 ${featured ? 'md:border-r md:order-2 border-b md:border-b-0 min-h-[300px]' : 'border-b h-44'}`}>
                   <div className="absolute inset-0 bg-dots opacity-70" aria-hidden="true" />
-                  <div className="absolute inset-0 p-4 sm:p-6 flex items-center"><ProjectViz kind={p.viz} /></div>
+                  <div className="absolute inset-0 p-4 sm:p-6 pt-8 flex flex-col gap-4">
+                    <div className="flex-1 min-h-0 flex items-center"><ProjectViz kind={p.viz} /></div>
+                    {featured && (
+                      <dl className="grid grid-cols-3 gap-2">
+                        {p.metrics.map((m) => (
+                          <div key={m.label} className="rounded-lg border border-line bg-bg-elev/80 backdrop-blur px-2.5 sm:px-3 py-2.5 min-w-0">
+                            <dt className="font-mono text-[10px] uppercase tracking-wider text-faint truncate">{m.label}</dt>
+                            <dd className="mt-0.5 font-mono text-[11.5px] sm:text-[13px] text-fg truncate" title={m.value}>{m.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
                   <span className="absolute top-3 left-3 font-mono text-[10px] uppercase tracking-wider text-faint">fig.{i + 1}</span>
                 </div>
 
@@ -419,7 +456,7 @@ function Projects() {
                   <h3 className={`mt-3 font-semibold tracking-tight text-fg ${featured ? 'text-2xl sm:text-[1.7rem]' : 'text-xl'}`}>{p.title}</h3>
                   {view === 'business' ? (
                     <>
-                      <p className="mt-4 flex items-baseline gap-2">
+                      <p className="mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
                         <span className="text-3xl font-semibold tracking-tight text-accent">{p.headline.value}</span>
                         <span className="text-sm text-muted">{p.headline.label}</span>
                       </p>
@@ -664,11 +701,11 @@ function Contact({ onToast }: { onToast: (m: string) => void }) {
                 <div className="grid sm:grid-cols-2 gap-5">
                   <div>
                     <label htmlFor="user_name" className="block text-sm text-muted mb-2">Name</label>
-                    <input id="user_name" name="user_name" type="text" required autoComplete="name" className="field" placeholder="Ada Lovelace" />
+                    <input id="user_name" name="user_name" type="text" required autoComplete="name" className="field" placeholder="Saksham Asopa" />
                   </div>
                   <div>
                     <label htmlFor="user_email" className="block text-sm text-muted mb-2">Email</label>
-                    <input id="user_email" name="user_email" type="email" required autoComplete="email" className="field" placeholder="ada@company.com" />
+                    <input id="user_email" name="user_email" type="email" required autoComplete="email" className="field" placeholder="saksham@gmail.com" />
                   </div>
                 </div>
                 <div>
@@ -709,7 +746,7 @@ function LocalTime() {
 function Footer() {
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto max-w-6xl px-5 sm:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-6 font-mono text-xs text-faint">
+      <div className="mx-auto max-w-6xl px-5 sm:px-8 pt-10 pb-28 lg:pb-10 flex flex-col sm:flex-row items-center justify-between gap-6 font-mono text-xs text-faint">
         <div className="flex items-center gap-3">
           <Logo className="w-4 h-4 text-accent" />
           <span>© {new Date().getFullYear()} Saksham Asopa</span>
@@ -776,10 +813,11 @@ export default function App() {
         <Contact onToast={showToast} />
       </main>
       <Footer />
+      <MobileBar />
 
       {palette && <CommandPalette onClose={() => setPalette(false)} onToast={showToast} />}
 
-      <div aria-live="polite" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[110] pointer-events-none">
+      <div aria-live="polite" className="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-[110] pointer-events-none">
         {toast && (
           <div className="palette-in flex items-center gap-2 rounded-lg border border-line-strong bg-bg-elev px-4 py-2.5 text-sm text-fg shadow-2xl">
             <Check size={15} className="text-accent" /> {toast}

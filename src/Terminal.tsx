@@ -33,7 +33,7 @@ const NEOFETCH = (
       <p><K>location</K>  <span className="text-fg">{PROFILE.location}</span></p>
       <p><K>cert</K>      <span className="text-fg">AWS MLA-C01</span></p>
       <p><K>stack</K>     <span className="text-fg">Python · TensorFlow · AWS</span></p>
-      <p><K>focus</K>     <span className="text-fg">forecasting · predictive analytics</span></p>
+      <p><K>focus</K>     <span className="text-fg">forecasting · prediction</span></p>
       <p><K>edu</K>       <span className="text-fg">B.Tech IT · {EDUCATION.cgpa} CGPA</span></p>
     </div>
   </div>
@@ -214,7 +214,7 @@ export default function Terminal() {
         <span className="flex-1 text-center text-faint text-xs truncate">saksham@asopa: ~ — zsh</span>
         <span className="w-12" aria-hidden="true" />
       </div>
-      <div ref={bodyRef} className="term-scroll h-[340px] sm:h-[380px] overflow-y-auto p-4 sm:p-5 text-muted cursor-text" aria-live="polite">
+      <div ref={bodyRef} className="term-scroll h-[300px] sm:h-[380px] overflow-y-auto p-4 sm:p-5 text-muted cursor-text" aria-live="polite">
         {entries.map((e) => (
           <div key={e.id} className="mb-3">
             {e.cmd !== undefined && <p className="text-fg"><Prompt />{e.cmd}</p>}
@@ -240,7 +240,7 @@ export default function Terminal() {
               spellCheck={false}
               enterKeyHint="send"
               placeholder="type help"
-              className="flex-1 min-w-0 bg-transparent outline-none text-fg placeholder:text-faint/70 caret-[var(--accent)]"
+              className="flex-1 min-w-0 bg-transparent outline-none text-fg text-base sm:text-[13px] placeholder:text-faint/70 caret-[var(--accent)]"
             />
           </label>
         )}

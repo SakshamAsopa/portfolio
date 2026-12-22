@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Info, Lightbulb, TrendingUp, Users } from 'lucide-react';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -88,6 +88,17 @@ function ForecastDemo() {
   const [tonnes, setTonnes] = useState(500);
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(640);
+
+  // Draw in real pixels so labels stay readable on phones
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setBoxW(Math.max(280, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const base = (t: number) => 41000 * (1 + 0.0045 * t) + 2400 * Math.sin((2 * Math.PI * (t + 2)) / 12);
 
@@ -111,7 +122,8 @@ function ForecastDemo() {
   const budget = fc.reduce((a, p) => ({ mean: a.mean + p.mean * tonnes, lo: a.lo + p.lo * tonnes, hi: a.hi + p.hi * tonnes }), { mean: 0, lo: 0, hi: 0 });
 
   // chart geometry
-  const W = 640, H = 260, PL = 8, PR = 8, PT = 16, PB = 28;
+  const narrow = boxW < 480;
+  const W = boxW, H = narrow ? 220 : 270, PL = 8, PR = 8, PT = 18, PB = 28;
   const N = HIST + 12; // fixed x-scale so the chart doesn't jump
   const all = [...history, ...fc.map((p) => p.hi), ...fc.map((p) => p.lo)];
   const yMin = Math.min(...all) * 0.97, yMax = Math.max(...all) * 1.02;
@@ -148,17 +160,20 @@ function ForecastDemo() {
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <p className="text-sm text-fg font-medium">Commodity price, ₹ per tonne</p>
-          <div className="flex items-center gap-4 font-mono text-[11px] text-faint">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-faint">
             <span className="flex items-center gap-1.5"><span className="w-3 h-px bg-fg/60" /> actual</span>
             <span className="flex items-center gap-1.5"><span className="w-3 h-0 border-t-2 border-dashed border-accent" /> forecast</span>
             <span className="flex items-center gap-1.5"><span className="w-3 h-2.5 rounded-sm bg-accent/20" /> {conf}% range</span>
           </div>
         </div>
-        <div className="relative rounded-xl border border-line bg-bg-sunk/60 p-2">
+        <div className="relative rounded-xl border border-line bg-bg-sunk/60 overflow-hidden">
+          <div ref={boxRef} className="w-full">
           <svg
             ref={svgRef}
             viewBox={`0 0 ${W} ${H}`}
-            className="w-full h-auto touch-none select-none"
+            width={W}
+            height={H}
+            className="block w-full h-auto touch-pan-y select-none"
             onPointerMove={onMove}
             onPointerDown={onMove}
             onPointerLeave={() => setHover(null)}
@@ -170,16 +185,16 @@ function ForecastDemo() {
               return (
                 <g key={f}>
                   <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke="var(--line)" />
-                  {f > 0 && f < 1 && <text x={PL + 2} y={y(v) - 4} fontSize="9" className="font-mono" fill="var(--faint)">{Math.round(v / 1000)}k</text>}
+                  {f > 0 && f < 1 && <text x={PL + 2} y={y(v) - 4} fontSize="11" className="font-mono" fill="var(--faint)">{Math.round(v / 1000)}k</text>}
                 </g>
               );
             })}
-            {[0, 6, 12, 18, 24, 30].map((i) => (
-              <text key={i} x={x(i)} y={H - 8} fontSize="9" className="font-mono" fill="var(--faint)" textAnchor={i === 0 ? 'start' : 'middle'}>{monthLabel(i - HIST + 1)}</text>
+            {(narrow ? [0, 12, 24] : [0, 6, 12, 18, 24, 30]).map((i) => (
+              <text key={i} x={x(i)} y={H - 8} fontSize="11" className="font-mono" fill="var(--faint)" textAnchor={i === 0 ? 'start' : 'middle'}>{monthLabel(i - HIST + 1)}</text>
             ))}
             <rect x={x(HIST - 1)} y={PT} width={x(N - 1) - x(HIST - 1)} height={H - PT - PB} fill="var(--surface)" />
             <line x1={x(HIST - 1)} x2={x(HIST - 1)} y1={PT} y2={H - PB} stroke="var(--line-strong)" strokeDasharray="3 3" />
-            <text x={x(HIST - 1) + 6} y={PT + 10} fontSize="9" className="font-mono" fill="var(--faint)">today</text>
+            <text x={x(HIST - 1) + 6} y={PT + 10} fontSize="11" className="font-mono" fill="var(--faint)">today</text>
             <polygon points={band} fill="var(--accent)" opacity="0.16" style={{ transition: 'all .3s' }} />
             <path d={histPath} fill="none" stroke="var(--fg)" strokeOpacity="0.6" strokeWidth="1.6" />
             <path d={fcPath} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeDasharray="5 4" />
@@ -191,6 +206,7 @@ function ForecastDemo() {
               </g>
             )}
           </svg>
+          </div>
           {hv && (
             <div
               className="pointer-events-none absolute top-3 rounded-lg border border-line-strong bg-bg-elev px-3 py-2 shadow-xl text-xs"
@@ -327,12 +343,12 @@ function ChurnDemo() {
 export default function Playground() {
   const [tab, setTab] = useState<'forecast' | 'churn'>('forecast');
   const tabs = [
-    { id: 'forecast' as const, label: 'Price forecast & budget', who: 'For finance & procurement', icon: TrendingUp },
-    { id: 'churn' as const, label: 'Customer churn risk', who: 'For sales & retention', icon: Users },
+    { id: 'forecast' as const, label: 'Price forecast', who: 'For finance & procurement', icon: TrendingUp },
+    { id: 'churn' as const, label: 'Churn risk', who: 'For sales & retention', icon: Users },
   ];
   return (
     <div className="reveal card overflow-hidden">
-      <div role="tablist" aria-label="Demos" className="grid sm:grid-cols-2 border-b border-line">
+      <div role="tablist" aria-label="Demos" className="grid grid-cols-2 border-b border-line">
         {tabs.map((t, i) => {
           const on = tab === t.id;
           return (
@@ -344,12 +360,12 @@ export default function Playground() {
               aria-selected={on}
               aria-controls={`panel-${t.id}`}
               onClick={() => setTab(t.id)}
-              className={`relative flex items-center gap-3 px-5 sm:px-6 py-4 text-left transition-colors ${i ? 'border-t sm:border-t-0 sm:border-l border-line' : ''} ${on ? 'bg-bg-elev' : 'bg-surface hover:bg-surface-hover'}`}
+              className={`relative flex items-center gap-3 px-3 sm:px-6 py-3.5 sm:py-4 text-left transition-colors ${i ? 'border-l border-line' : ''} ${on ? 'bg-bg-elev' : 'bg-surface hover:bg-surface-hover'}`}
             >
-              <span className={`w-9 h-9 rounded-lg grid place-items-center border ${on ? 'border-accent/40 text-accent bg-accent/10' : 'border-line text-muted'}`}><t.icon size={17} strokeWidth={1.75} /></span>
+              <span className={`hidden sm:grid w-9 h-9 rounded-lg place-items-center border ${on ? 'border-accent/40 text-accent bg-accent/10' : 'border-line text-muted'}`}><t.icon size={17} strokeWidth={1.75} /></span>
               <span>
                 <span className={`block text-sm font-medium ${on ? 'text-fg' : 'text-muted'}`}>{t.label}</span>
-                <span className="block font-mono text-[11px] text-faint">{t.who}</span>
+                <span className="hidden sm:block font-mono text-[11px] text-faint">{t.who}</span>
               </span>
               {on && <span className="absolute left-0 right-0 bottom-0 h-0.5 bg-accent" aria-hidden="true" />}
             </button>
@@ -357,7 +373,7 @@ export default function Playground() {
         })}
       </div>
 
-      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="p-5 sm:p-7">
+      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="p-4 sm:p-7">
         {tab === 'forecast' ? <ForecastDemo /> : <ChurnDemo />}
       </div>
 

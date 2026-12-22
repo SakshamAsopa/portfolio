@@ -2,19 +2,30 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Menu, Search, X } from 'lucide-react';
 import { NAV, PROFILE } from './data';
 import ThemeToggle from './ThemeToggle';
+import ViewToggle from './ViewToggle';
 import { goTo } from './lib';
 
 export default function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState<string>('');
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
 
   // Scroll progress + "scrolled" border, rAF-throttled
   useEffect(() => {
     let raf = 0;
+    let lastY = scrollY;
+    const small = matchMedia('(max-width: 1023px)');
     const update = () => {
       raf = 0;
+      // On phones and tablets, tuck the header away while reading and bring it back on any upward scroll
+      const y = scrollY;
+      if (small.matches) {
+        if (y < 80 || y < lastY - 6) setHidden(false);
+        else if (y > lastY + 6) setHidden(true);
+      } else setHidden(false);
+      lastY = y;
       const max = document.documentElement.scrollHeight - innerHeight;
       const p = max > 0 ? scrollY / max : 0;
       if (barRef.current) barRef.current.style.transform = `scaleX(${p})`;
@@ -58,11 +69,11 @@ export default function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-50 transition-colors duration-300 ${scrolled || open ? 'bg-bg/80 backdrop-blur-xl border-b border-line' : 'border-b border-transparent'}`}
+      className={`fixed top-0 inset-x-0 z-50 transition-[background-color,border-color,transform] duration-300 ${scrolled || open ? 'bg-bg/80 backdrop-blur-xl border-b border-line' : 'border-b border-transparent'} ${hidden && !open ? '-translate-y-full' : ''}`}
     >
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 btn btn-primary z-10">Skip to content</a>
 
-      <div className="mx-auto max-w-6xl px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-6xl px-5 sm:px-8 h-16 flex items-center justify-between gap-4 pt-[env(safe-area-inset-top)] box-content">
         <a href="#top" onClick={(e) => { e.preventDefault(); nav('top'); }} className="group flex items-center gap-2 font-mono text-sm text-fg" aria-label={`${PROFILE.name}, back to top`}>
           <span className="text-accent">~/</span>
           <span>saksham</span>
@@ -120,24 +131,30 @@ export default function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
       <div ref={barRef} className="absolute left-0 right-0 bottom-[-1px] h-px origin-left bg-accent" style={{ transform: 'scaleX(0)' }} aria-hidden="true" />
 
       {open && (
-        <div id="mobile-menu" className="lg:hidden fade-in border-t border-line bg-bg h-[calc(100dvh-4rem)] overflow-y-auto">
-          <nav aria-label="Mobile" className="px-5 py-6">
+        <div id="mobile-menu" className="lg:hidden fade-in border-t border-line bg-bg h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain">
+          <nav aria-label="Mobile" className="px-5 pt-4 pb-10">
             <ul className="space-y-1">
               {NAV.map((n, i) => (
                 <li key={n.id}>
                   <a
                     href={`#${n.id}`}
                     onClick={(e) => { e.preventDefault(); nav(n.id); }}
-                    className="flex items-baseline gap-4 py-4 border-b border-line text-2xl font-medium tracking-tight text-fg"
+                    style={{ animationDelay: `${i * 35}ms` }}
+                    className={`rise flex items-center gap-4 py-4 border-b border-line text-[1.7rem] font-medium tracking-tight ${active === n.id ? 'text-accent' : 'text-fg'}`}
                   >
-                    <span className="font-mono text-sm text-accent">0{i + 1}</span>
-                    {n.label}
+                    <span className="font-mono text-sm text-faint w-6">0{i + 1}</span>
+                    <span className="flex-1">{n.label}</span>
+                    <span className="text-faint text-base" aria-hidden="true">→</span>
                   </a>
                 </li>
               ))}
             </ul>
-            <a href={PROFILE.cv} download className="btn btn-primary w-full mt-8"><Download size={16} /> Download CV</a>
-            <button type="button" onClick={() => { setOpen(false); onOpenPalette(); }} className="btn btn-ghost w-full mt-3">
+            <div className="mt-8 flex items-center justify-between gap-3">
+              <span className="text-sm text-muted">Detail level</span>
+              <ViewToggle />
+            </div>
+            <a href={PROFILE.cv} download className="btn btn-primary w-full h-12 mt-6"><Download size={16} /> Download CV</a>
+            <button type="button" onClick={() => { setOpen(false); onOpenPalette(); }} className="btn btn-ghost w-full h-12 mt-3">
               <Search size={16} /> Search & commands
             </button>
           </nav>

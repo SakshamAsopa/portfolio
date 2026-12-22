@@ -25,8 +25,8 @@ export const PROFILE = {
 export const ROLES = [
   'Machine Learning Engineer',
   'Time-series forecasting',
-  'ML workflows on AWS SageMaker',
-  'Neural networks & predictive analytics',
+  'ML on AWS SageMaker',
+  'Predictive analytics',
 ];
 
 export const STATS = [
@@ -137,7 +137,7 @@ export const PROJECTS: {
     ],
     viz: 'forecast',
     github: null,
-    headline: { value: 'Prophet', label: 'forecasts on SageMaker' },
+    headline: { value: 'Dashboards', label: 'forecasts stakeholders read directly' },
     caseStudy: {
       problem: 'Commodity prices move with market trends, which makes purchasing and pricing hard to plan.',
       built: 'A time-series forecasting model (Prophet) trained on historical market data, after exploratory analysis and feature engineering.',

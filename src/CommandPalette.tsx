@@ -85,7 +85,7 @@ export default function CommandPalette({ onClose, onToast }: { onClose: () => vo
             value={q}
             onChange={(e) => { setQ(e.target.value); setSel(0); }}
             placeholder="Type a command or search…"
-            className="w-full bg-transparent py-4 text-[15px] text-fg placeholder:text-faint outline-none"
+            className="w-full bg-transparent py-4 text-base text-fg placeholder:text-faint outline-none"
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-list"
