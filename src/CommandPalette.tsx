@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Briefcase, Copy, CornerDownLeft, Download, Hash, Mail, Moon, Search, SquareTerminal } from 'lucide-react';
+import { ArrowUpRight, Briefcase, Copy, CornerDownLeft, Download, Hash, Mail, Moon, Pause, Play, Search, SquareTerminal } from 'lucide-react';
 import { useView } from './view';
 import { NAV, PROFILE, PROJECTS } from './data';
 import { useTheme } from './useTheme';
 import { GithubIcon, LinkedinIcon } from './ui';
-import { goTo } from './lib';
+import { prefersReducedMotion } from './lib';
+import { setPaused, useStill } from './fx/motion';
+import { lockPage } from './fx/scroll';
+import { goTo } from './fx/travel';
 
 interface Action {
   id: string;
@@ -15,19 +18,19 @@ interface Action {
   run: () => void;
 }
 
-export default function CommandPalette({ onClose, onToast }: { onClose: () => void; onToast: (msg: string) => void }) {
+export default function CommandPalette({ open, onClose, onToast }: { open: boolean; onClose: () => void; onToast: (msg: string) => void }) {
   const { toggleTheme, isDark } = useTheme();
   const { view, setView } = useView();
+  const still = useStill();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const lastFocus = useRef<HTMLElement | null>(null);
 
   const actions = useMemo<Action[]>(() => [
     { id: 'top', group: 'Navigate', label: 'Home', hint: 'top', icon: <Hash size={15} />, run: () => goTo('top') },
-    ...NAV.map((n) => ({ id: n.id, group: 'Navigate', label: n.label[0].toUpperCase() + n.label.slice(1), hint: `#${n.id}`, icon: <Hash size={15} />, run: () => goTo(n.id) })),
-    { id: 'terminal', group: 'Navigate', label: 'Open the terminal', hint: 'hero', icon: <SquareTerminal size={15} />, run: () => { goTo('top'); setTimeout(() => document.getElementById('term-input')?.focus({ preventScroll: true }), 400); } },
+    ...NAV.map((n) => ({ id: n.id, group: 'Navigate', label: n.label, hint: `#${n.id}`, icon: <Hash size={15} />, run: () => goTo(n.id) })),
+    { id: 'terminal', group: 'Navigate', label: 'Open the terminal', hint: 'technical view', icon: <SquareTerminal size={15} />, run: () => { setView('tech'); setTimeout(() => goTo('about'), 350); setTimeout(() => document.getElementById('term-input')?.focus({ preventScroll: true }), 1700); } },
     ...PROJECTS.map((p) => ({ id: `p-${p.slug}`, group: 'Projects', label: p.title, hint: p.context, icon: <ArrowUpRight size={15} />, run: () => goTo(`project-${p.slug}`) })),
     { id: 'email', group: 'Contact', label: 'Copy email address', hint: PROFILE.email, icon: <Copy size={15} />, run: () => { navigator.clipboard?.writeText(PROFILE.email).then(() => onToast('Email copied to clipboard'), () => onToast(PROFILE.email)); } },
     { id: 'mail', group: 'Contact', label: 'Send an email', hint: 'mailto', icon: <Mail size={15} />, run: () => { location.href = `mailto:${PROFILE.email}`; } },
@@ -35,8 +38,9 @@ export default function CommandPalette({ onClose, onToast }: { onClose: () => vo
     { id: 'li', group: 'Contact', label: 'Open LinkedIn', hint: PROFILE.linkedinHandle, icon: <LinkedinIcon width={15} height={15} />, run: () => open_(PROFILE.linkedin) },
     { id: 'cv', group: 'Contact', label: 'Download CV (PDF)', hint: 'resume', icon: <Download size={15} />, run: () => { const a = document.createElement('a'); a.href = PROFILE.cv; a.download = ''; a.click(); } },
     { id: 'view', group: 'Preferences', label: view === 'business' ? 'Switch to technical view' : 'Switch to business view', hint: 'detail level', icon: <Briefcase size={15} />, run: () => setView(view === 'business' ? 'tech' : 'business') },
-    { id: 'theme', group: 'Preferences', label: `Switch to ${isDark ? 'light' : 'dark'} theme`, hint: 'theme', icon: <Moon size={15} />, run: toggleTheme },
-  ], [isDark, toggleTheme, onToast, view, setView]);
+    { id: 'theme', group: 'Preferences', label: `Switch to ${isDark ? 'light' : 'dark'} theme`, hint: 'theme', icon: <Moon size={15} />, run: () => toggleTheme() },
+    ...(prefersReducedMotion() ? [] : [{ id: 'motion', group: 'Preferences', label: still ? 'Play background motion' : 'Pause background motion', hint: 'animation', icon: still ? <Play size={15} /> : <Pause size={15} />, run: () => setPaused(!still) }]),
+  ], [isDark, toggleTheme, onToast, view, setView, still]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -45,12 +49,12 @@ export default function CommandPalette({ onClose, onToast }: { onClose: () => vo
   }, [q, actions]);
 
   useEffect(() => {
-    lastFocus.current = document.activeElement as HTMLElement;
-    const prev = lastFocus.current;
-    document.body.style.overflow = 'hidden';
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const unlock = lockPage();
     requestAnimationFrame(() => inputRef.current?.focus());
-    return () => { document.body.style.overflow = ''; prev?.focus?.({ preventScroll: true }); };
-  }, []);
+    return () => { unlock(); before?.focus?.({ preventScroll: true }); };
+  }, [open]);
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-i="${sel}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -69,13 +73,13 @@ export default function CommandPalette({ onClose, onToast }: { onClose: () => vo
   let lastGroup = '';
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[12vh]" role="presentation">
-      <div className="fade-in absolute inset-0 bg-black/55 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+    <div className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[12vh]" role="presentation" inert={!open}>
+      <div className={`${open ? 'fade-in' : 'leaving'} absolute inset-0 bg-black/55 backdrop-blur-sm`} onClick={onClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="palette-in relative w-full max-w-xl card overflow-hidden shadow-2xl"
+        className={`${open ? 'palette-in' : 'leaving'} relative w-full max-w-xl panel overflow-hidden shadow-2xl`}
         onKeyDown={onKey}
       >
         <div className="flex items-center gap-3 px-4 border-b border-line">
@@ -97,14 +101,14 @@ export default function CommandPalette({ onClose, onToast }: { onClose: () => vo
 
         <ul ref={listRef} id="palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-2 term-scroll">
           {filtered.length === 0 && (
-            <li className="px-3 py-10 text-center text-sm text-faint font-mono">no results for "{q}"</li>
+            <li className="px-3 py-10 text-center text-small text-muted">Nothing matches “{q}”. Try a section name or “CV”.</li>
           )}
           {filtered.map((a, i) => {
             const header = a.group !== lastGroup ? a.group : null;
             lastGroup = a.group;
             return (
               <li key={a.id} role="none">
-                {header && <p className="px-3 pt-3 pb-1.5 font-mono text-[11px] uppercase tracking-wider text-faint" aria-hidden="true">{header}</p>}
+                {header && <p className="px-3 pt-3 pb-1.5 text-cap text-faint" aria-hidden="true">{header}</p>}
                 <div
                   id={`pa-${a.id}`}
                   role="option"
@@ -112,11 +116,11 @@ export default function CommandPalette({ onClose, onToast }: { onClose: () => vo
                   data-i={i}
                   onMouseMove={() => setSel(i)}
                   onClick={() => exec(a)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-sm ${i === sel ? 'bg-surface-hover text-fg' : 'text-muted'}`}
+                  className={`flex items-center gap-3 px-3 min-h-11 rounded-[12px] cursor-pointer text-small ${i === sel ? 'bg-surface-hover text-fg' : 'text-muted'}`}
                 >
-                  <span className={i === sel ? 'text-accent' : 'text-faint'}>{a.icon}</span>
+                  <span className={i === sel ? 'text-hot' : 'text-faint'}>{a.icon}</span>
                   <span className="flex-1 truncate">{a.label}</span>
-                  {a.hint && <span className="font-mono text-xs text-faint truncate max-w-[40%]">{a.hint}</span>}
+                  {a.hint && <span className="text-cap text-faint truncate max-w-[40%]">{a.hint}</span>}
                   {i === sel && <CornerDownLeft size={14} className="text-faint" aria-hidden="true" />}
                 </div>
               </li>
@@ -124,7 +128,7 @@ export default function CommandPalette({ onClose, onToast }: { onClose: () => vo
           })}
         </ul>
 
-        <div className="flex items-center gap-4 px-4 py-2.5 border-t border-line font-mono text-[11px] text-faint">
+        <div className="hidden sm:flex items-center gap-4 px-4 py-2.5 border-t border-line text-cap text-faint">
           <span className="flex items-center gap-1.5"><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
           <span className="flex items-center gap-1.5"><kbd>↵</kbd> select</span>
         </div>

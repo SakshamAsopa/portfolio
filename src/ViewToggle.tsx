@@ -1,31 +1,38 @@
-import { Briefcase, CodeXml } from 'lucide-react';
-import { useView } from './view';
+import type { KeyboardEvent } from 'react';
+import { useView, type View } from './view';
+
+const OPTIONS: { id: View; label: string; hint: string }[] = [
+  { id: 'business', label: 'Business', hint: 'Plain-language summary of impact' },
+  { id: 'tech', label: 'Technical', hint: 'Methods, metrics and stack' },
+];
 
 export default function ViewToggle({ className = '' }: { className?: string }) {
   const { view, setView } = useView();
-  const opts = [
-    { id: 'business' as const, label: 'Business', icon: Briefcase, hint: 'Plain-language summary of impact' },
-    { id: 'tech' as const, label: 'Technical', icon: CodeXml, hint: 'Methods, metrics and stack' },
-  ];
+  // Radio-group keyboard behaviour: one tab stop, arrows move the choice
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    const next = view === 'business' ? 'tech' : 'business';
+    const group = e.currentTarget;
+    setView(next);
+    setTimeout(() => group.querySelector<HTMLElement>(`[data-view="${next}"]`)?.focus(), 60);
+  };
   return (
-    <div role="radiogroup" aria-label="Choose how much detail to show" className={`inline-flex p-1 rounded-[10px] border border-line bg-surface ${className}`}>
-      {opts.map((o) => {
-        const on = view === o.id;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            title={o.hint}
-            onClick={() => setView(o.id)}
-            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-[13px] transition-colors ${on ? 'bg-bg-elev text-fg shadow-sm border border-line-strong' : 'text-muted hover:text-fg border border-transparent'}`}
-          >
-            <o.icon size={14} strokeWidth={1.75} className={on ? 'text-accent' : ''} />
-            {o.label}
-          </button>
-        );
-      })}
+    <div role="radiogroup" aria-label="How much detail to show" className={`seg ${className}`} onKeyDown={onKey}>
+      {OPTIONS.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          data-view={o.id}
+          aria-checked={view === o.id}
+          tabIndex={view === o.id ? 0 : -1}
+          title={o.hint}
+          onClick={() => { if (view !== o.id) setView(o.id); }}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }

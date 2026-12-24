@@ -1,43 +1,49 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
+import FutureField from './fx/FutureField';
+import type { FanLayout } from './fx/fan';
+import { useTheme } from './useTheme';
+import { Opening } from './ui';
 
 export default function NotFound() {
   const { pathname } = useLocation();
+  const { isDark } = useTheme();
+  const box = useRef<HTMLElement>(null);
+  const [layout, setLayout] = useState<FanLayout | null>(null);
 
   useEffect(() => {
+    const title = document.title;
     window.scrollTo(0, 0);
-    document.title = '404 · Page not found | Saksham Asopa';
-    return () => { document.title = 'Saksham Asopa | AI/ML Engineer Portfolio — AWS Certified ML Specialist'; };
+    document.title = 'Page not found | Saksham Asopa';
+    return () => { document.title = title; };
+  }, []);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth, h = el.clientHeight;
+      setLayout({ w, h, nowX: -w * 0.02, nowY: h * 0.98, len: w * 1.06, rise: h * 0.5, amp: h * 0.2, drop: 0 });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   return (
-    <main className="relative min-h-dvh bg-bg text-fg flex items-center justify-center px-5 overflow-hidden">
-      <div className="absolute inset-0 bg-grid mask-fade-b pointer-events-none" aria-hidden="true" />
-      <div className="absolute inset-0 hero-glow pointer-events-none" aria-hidden="true" />
-      <div className="absolute top-4 right-4"><ThemeToggle /></div>
-
-      <div className="relative w-full max-w-lg">
-        <p className="font-mono text-sm text-accent">HTTP 404</p>
-        <h1 className="mt-3 text-4xl sm:text-5xl font-semibold tracking-[-0.04em]">This page doesn't exist.</h1>
-
-        <div className="card mt-8 overflow-hidden font-mono text-[13px]">
-          <div className="flex items-center gap-2 px-4 h-9 border-b border-line bg-surface">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f57]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#febc2e]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#28c840]" />
-          </div>
-          <div className="p-5 space-y-1.5 text-muted break-all">
-            <p><span className="text-accent">saksham</span><span className="text-faint">:~$</span> <span className="text-fg">cd {pathname}</span></p>
-            <p className="text-danger">cd: no such file or directory: {pathname}</p>
-            <p><span className="text-accent">saksham</span><span className="text-faint">:~$</span> <span className="caret inline-block w-[7px] h-[15px] bg-accent align-[-2px]" /></p>
-          </div>
-        </div>
-
-        <Link to="/" className="btn btn-primary mt-8">
-          <ArrowLeft size={16} /> Back to home
-        </Link>
+    <main ref={box} className="relative min-h-dvh bg-bg text-fg flex items-center px-5 sm:px-8 overflow-hidden">
+      <FutureField layout={layout} points={[]} dark={isDark} className="absolute inset-0 w-full h-full opacity-60" />
+      <div className="absolute top-3 right-5"><ThemeToggle /></div>
+      <div className="relative isolate mx-auto w-full max-w-[1176px]">
+        {/* keeps the words readable where the fan runs behind them */}
+        <div className="absolute -z-10 -inset-x-6 -inset-y-8 max-w-[44rem] bg-bg/75 blur-2xl" aria-hidden="true" />
+        <p className="text-body text-muted">Error 404</p>
+        <h1 aria-label="Outside the forecast range." className="display t-xl mt-4 max-w-[12ch]"><Opening text="Outside the forecast range." onLoad /></h1>
+        <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-muted">
+          There is no page at <span className="font-mono text-[0.92em] text-fg break-all">{pathname}</span>. It may have moved, or the link may have a typo.
+        </p>
+        <Link to="/" className="btn btn-primary mt-9"><ArrowLeft size={17} /> Back to the home page</Link>
       </div>
     </main>
   );

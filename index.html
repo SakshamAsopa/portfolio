@@ -6,17 +6,17 @@
 
   <!-- ─── Viewport & Theme ──────────────────────────────────── -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#08090b" />
+  <meta name="theme-color" content="#0a0810" />
 
   <!-- ─── Favicon & PWA ────────────────────────────────────── -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Saksham Asopa" />
   <meta name="application-name" content="Saksham Asopa Portfolio" />
 
   <!-- ─── Core SEO ──────────────────────────────────────────── -->
-  <title>Saksham Asopa | AI/ML Engineer Portfolio — AWS Certified ML Specialist</title>
+  <title>Saksham Asopa | AI/ML Engineer Portfolio — AWS Certified ML Engineer</title>
   <link rel="canonical" href="https://asopa.in/" />
   <meta name="description"
     content="Saksham Asopa is an AWS Certified AI/ML Engineer in Kolkata, specializing in ML pipelines, time-series forecasting, and cloud AI on AWS SageMaker." />
@@ -30,11 +30,11 @@
   <meta property="og:url" content="https://asopa.in/" />
   <meta property="og:site_name" content="Saksham Asopa Portfolio" />
   <meta property="og:locale" content="en_IN" />
-  <meta property="og:title" content="Saksham Asopa | AI/ML Engineer Portfolio — AWS Certified ML Specialist" />
+  <meta property="og:title" content="Saksham Asopa | AI/ML Engineer Portfolio — AWS Certified ML Engineer" />
   <meta property="og:description"
     content="Saksham Asopa is an AWS Certified AI/ML Engineer in Kolkata, specializing in ML pipelines, time-series forecasting, and cloud AI on AWS SageMaker." />
-  <meta property="og:image" content="https://asopa.in/og-image.jpg" />
-  <meta property="og:image:secure_url" content="https://asopa.in/og-image.jpg" />
+  <meta property="og:image" content="https://asopa.in/og-image-v2.jpg" />
+  <meta property="og:image:secure_url" content="https://asopa.in/og-image-v2.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Saksham Asopa — AI/ML Engineer portfolio preview" />
@@ -44,10 +44,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@SakshamAsopa" />
   <meta name="twitter:creator" content="@SakshamAsopa" />
-  <meta name="twitter:title" content="Saksham Asopa | AI/ML Engineer Portfolio — AWS Certified ML Specialist" />
+  <meta name="twitter:title" content="Saksham Asopa | AI/ML Engineer Portfolio — AWS Certified ML Engineer" />
   <meta name="twitter:description"
     content="Saksham Asopa is an AWS Certified AI/ML Engineer in Kolkata, specializing in ML pipelines, time-series forecasting, and cloud AI on AWS SageMaker." />
-  <meta name="twitter:image" content="https://asopa.in/og-image.jpg" />
+  <meta name="twitter:image" content="https://asopa.in/og-image-v2.jpg" />
   <meta name="twitter:image:alt" content="Saksham Asopa — AI/ML Engineer portfolio preview" />
 
   <!-- ─── Geo / Language ────────────────────────────────────── -->
@@ -64,7 +64,7 @@
       "@type": "Person",
       "name": "Saksham Asopa",
       "url": "https://asopa.in",
-      "image": "https://asopa.in/og-image.jpg",
+      "image": "https://asopa.in/og-image-v2.jpg",
       "jobTitle": "AI/ML Engineer",
       "description": "AWS Certified AI/ML Engineer specializing in machine learning pipelines, time-series forecasting, predictive analytics, and cloud-based AI applications.",
       "email": "asopasaksham518@gmail.com",
@@ -135,40 +135,22 @@
     }
     </script>
 
-  <!-- ─── Performance: Preconnect & Font Loading ────────────── -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
-    rel="stylesheet" />
+  <!-- ─── Performance: the one font the first screen needs ─── -->
+  <link rel="preload" href="/fonts/site-sans.woff2" as="font" type="font/woff2" crossorigin />
 
-  <!-- Apply the saved theme before first paint to avoid a flash -->
+  <!-- Apply the visitor's theme before first paint to avoid a flash (dark unless they chose light) -->
   <script>
     (function () {
-      try {
-        var t = localStorage.getItem('saksham-portfolio-theme');
-        if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-        document.documentElement.classList.add(t);
-        document.documentElement.setAttribute('data-theme', t);
-      } catch (e) { document.documentElement.classList.add('dark'); }
+      var t = 'dark';
+      try { if (localStorage.getItem('saksham-portfolio-theme-choice') === 'light') t = 'light'; } catch (e) { /* storage blocked */ }
+      document.documentElement.classList.add(t);
+      document.documentElement.setAttribute('data-theme', t);
+      if (t === 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f6f5f9');
     })();
   </script>
 </head>
 
 <body>
-  <!-- ─── Static SEO content (crawlable, visually hidden) ──── -->
-  <h1
-    style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">
-    Saksham Asopa — AI/ML Engineer &amp; AWS Certified ML Specialist</h1>
-  <nav aria-label="Site sections"
-    style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">
-    <a href="#about">About Saksham Asopa</a>
-    <a href="#experience">Work Experience</a>
-    <a href="#projects">Projects</a>
-    <a href="#skills">Tech Stack &amp; Skills</a>
-    <a href="#contact">Contact</a>
-  </nav>
-
   <noscript>
     <header>
       <h1>Saksham Asopa — AI/ML Engineer | AWS Certified MLA-C01</h1>
@@ -183,7 +165,21 @@
       </nav>
     </header>
   </noscript>
-  <div id="root"></div>
+  <div id="root">
+    <!-- ─── Static SEO content (crawlable, visually hidden).
+         React replaces it on mount, so visitors never tab through it ─ -->
+    <h1
+      style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">
+      Saksham Asopa — AI/ML Engineer &amp; AWS Certified ML Engineer</h1>
+    <nav aria-label="Site sections"
+      style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">
+      <a href="#about">About Saksham Asopa</a>
+      <a href="#experience">Work Experience</a>
+      <a href="#projects">Projects</a>
+      <a href="#skills">Tech Stack &amp; Skills</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
   <!-- ─── Hidden sitemap footer for crawlers ─────────────────── -->
   <footer style="display:none" aria-hidden="true">
     <h2>Navigation</h2>

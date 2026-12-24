@@ -1,76 +1,43 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { ThemeContext, type Theme } from './ThemeContextInstance';
+import { withTransition } from './lib';
 
-const THEME_STORAGE_KEY = 'saksham-portfolio-theme';
+/* Only a choice the visitor made is stored. Without one the site opens in dark,
+   which is the look it is designed around. Keep the key in sync with index.html. */
+const THEME_STORAGE_KEY = 'saksham-portfolio-theme-choice';
+
+const readChoice = (): Theme => {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+};
+
+function applyTheme(theme: Theme) {
+  const root = document.documentElement;
+  root.classList.toggle('light', theme === 'light');
+  root.classList.toggle('dark', theme === 'dark');
+  root.setAttribute('data-theme', theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f6f5f9' : '#0a0810');
+}
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === 'undefined') return 'dark';
-    try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
-      if (saved === 'dark' || saved === 'light') return saved;
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-        return 'light';
-      }
-    } catch {
-      // Fallback if localStorage is inaccessible
-    }
-    return 'dark';
-  });
+  const [theme, setState] = useState<Theme>(readChoice);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'light') {
-      root.classList.add('light');
-      root.classList.remove('dark');
-      root.setAttribute('data-theme', 'light');
-    } else {
-      root.classList.add('dark');
-      root.classList.remove('light');
-      root.setAttribute('data-theme', 'dark');
-    }
+  useLayoutEffect(() => { applyTheme(theme); }, [theme]);
 
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // Ignore localStorage errors
-    }
-
-    // Dynamic browser header tint
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', theme === 'light' ? '#f7f7f5' : '#08090b');
-    }
-  }, [theme]);
-
-  // Respond to OS-level theme change if user hasn't explicitly set preference
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      try {
-        const saved = localStorage.getItem(THEME_STORAGE_KEY);
-        if (!saved) {
-          setThemeState(e.matches ? 'light' : 'dark');
-        }
-      } catch {
-        // Fallback
-      }
-    };
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
+  const change = useCallback((next: Theme, origin?: { x: number; y: number }) => {
+    try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch { /* storage unavailable */ }
+    withTransition('theme', () => { applyTheme(next); setState(next); }, origin);
   }, []);
 
-  const toggleTheme = () => {
-    setThemeState(prev => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  const value = useMemo(() => ({
+    theme,
+    isDark: theme === 'dark',
+    toggleTheme: (origin?: { x: number; y: number }) => change(theme === 'dark' ? 'light' : 'dark', origin),
+    setTheme: (next: Theme) => change(next),
+  }), [theme, change]);
 
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme);
-  };
-
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, isDark: theme === 'dark' }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

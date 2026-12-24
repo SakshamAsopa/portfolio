@@ -1,65 +1,93 @@
 @import "tailwindcss";
 
+/* One variable family sets everything: its wide cut speaks, its normal cut explains.
+   Self-hosted (public/fonts, see the README there); site-sans is preloaded in index.html. */
+@font-face { font-family: 'Site Sans'; src: url('/fonts/site-sans.woff2') format('woff2'); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; }
+@font-face { font-family: 'Site Sans'; src: url('/fonts/site-sans-rupee.woff2') format('woff2'); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+20B9; } /* ₹ */
+@font-face { font-family: 'Geist Mono'; src: url('/fonts/geist-mono-latin.woff2') format('woff2'); font-weight: 400 500; font-display: swap; }
+
+/* System fonts scaled to the same proportions, so the page does not shift when Site Sans arrives.
+   Arial covers Windows and Apple devices, Roboto covers Android. */
+@font-face { font-family: 'Site Arial'; src: local('Arial'); size-adjust: 104.8%; ascent-override: 92%; descent-override: 23.9%; line-gap-override: 0%; }
+@font-face { font-family: 'Site Arial'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 600; size-adjust: 99.7%; ascent-override: 96.7%; descent-override: 25.1%; line-gap-override: 0%; }
+@font-face { font-family: 'Site Arial'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 600; font-stretch: 125%; size-adjust: 120.6%; ascent-override: 79.9%; descent-override: 20.7%; line-gap-override: 0%; }
+@font-face { font-family: 'Site Roboto'; src: local('Roboto'); size-adjust: 115.7%; ascent-override: 83.3%; descent-override: 21.6%; line-gap-override: 0%; }
+@font-face { font-family: 'Site Roboto'; src: local('Roboto Bold'), local('Roboto-Bold'), local('Roboto'); font-weight: 600; font-stretch: 125%; size-adjust: 133.7%; ascent-override: 72.1%; descent-override: 18.7%; line-gap-override: 0%; }
+
+/* `side` = room for two columns: large screens, and phones held sideways. `short` = very little height. */
+@custom-variant side { @media (width >= 64rem), (width >= 40rem) and (height < 34rem) { @slot; } }
+@custom-variant short { @media (height < 34rem) { @slot; } }
+
 /* ─── Theme tokens ─────────────────────────────────────────────
+   Colour comes from matplotlib's viridis scale and always means the same
+   thing: the more it stands out from the page, the more likely. `hot` is the
+   strongest end (the main action, "now", key numbers); `accent` is the text-safe green or teal used
+   for links and controls. Every text colour is ≥ 4.5:1 on every surface.
+
    Dark is the default; ThemeProvider adds `.light` to <html>.
-   Tailwind utilities (bg-bg, text-muted, border-line, text-accent…)
-   resolve to these variables, so both themes share one markup.
 ──────────────────────────────────────────────────────────────── */
 :root {
   color-scheme: dark;
-  --bg: #08090b;
-  --bg-elev: #0e1013;
-  --bg-sunk: #050607;
-  --surface: rgba(255, 255, 255, 0.025);
-  --surface-hover: rgba(255, 255, 255, 0.045);
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.14);
-  --fg: #ecedf0;
-  --muted: #9aa0ab;
-  --faint: #636975;
-  --accent: #3ee6a0;
-  --accent-2: #38bdf8;
-  --accent-ink: #03140c;
-  --warn: #fbbf24;
-  --danger: #f87171;
-  --grid: rgba(255, 255, 255, 0.045);
-  --glow: rgba(62, 230, 160, 0.13);
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  --bg: #0a0810;
+  --bg-elev: #13101c;
+  --bg-sunk: #07050c;
+  --surface: rgba(226, 218, 255, 0.04);
+  --surface-hover: rgba(226, 218, 255, 0.08);
+  --line: rgba(226, 218, 255, 0.12);
+  --line-strong: rgba(226, 218, 255, 0.24);
+  --fg: #f3f1f8;
+  --muted: #b3adc2;
+  --faint: #8f88a1;
+  --hot: #fde725;
+  --hot-ink: #17101f;
+  --accent: #5ec962;
+  --accent-2: #45bdb4;
+  --accent-ink: #0a140b;
+  --warn: #f5b84b;
+  --danger: #ff7a7a;
+  --violet: #a79bf0;
 
-  /* syntax */
-  --syn-key: #7dd3fc;
-  --syn-str: #86efac;
-  --syn-num: #fbbf24;
-  --syn-kw: #c4b5fd;
-  --syn-com: #5b6270;
+  --scale: linear-gradient(to right, #440154, #3b528b, #21918c, #5ec962, #fde725);
+
+  --syn-key: #7fb4f0;
+  --syn-str: #7ed88a;
+  --syn-num: #f0d64a;
+  --syn-com: #8f88a1;
+
+  /* Three ways to move: `out` answers a click at once, `glide` carries things that arrive while
+     you scroll, `soft` is for fading. */
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --glide: cubic-bezier(0.22, 0.7, 0.24, 1);
+  --soft: cubic-bezier(0.25, 0.4, 0.35, 1);
+  --body-size: 1rem;
 }
+@media (width >= 40rem) { :root { --body-size: 1.0625rem; } }
 
 html.light {
   color-scheme: light;
-  --bg: #f7f7f5;
+  --bg: #f6f5f9;
   --bg-elev: #ffffff;
-  --bg-sunk: #efefec;
-  --surface: rgba(10, 12, 16, 0.018);
-  --surface-hover: rgba(10, 12, 16, 0.035);
-  --line: rgba(10, 12, 16, 0.09);
-  --line-strong: rgba(10, 12, 16, 0.16);
-  --fg: #0b0d11;
-  --muted: #4f5561;
-  --faint: #7d838e;
-  --accent: #058a5b;
-  --accent-2: #0369a1;
+  --bg-sunk: #eceaf1;
+  --surface: rgba(40, 10, 70, 0.03);
+  --surface-hover: rgba(40, 10, 70, 0.065);
+  --line: rgba(40, 10, 70, 0.13);
+  --line-strong: rgba(40, 10, 70, 0.26);
+  --fg: #1d0f2b;
+  --muted: #51465f;
+  --faint: #6a6079;
+  --hot: #440154;
+  --hot-ink: #ffffff;
+  --accent: #17705f;
+  --accent-2: #2d5f8a;
   --accent-ink: #ffffff;
-  --warn: #b45309;
-  --danger: #dc2626;
-  --grid: rgba(10, 12, 16, 0.055);
-  --glow: rgba(5, 138, 91, 0.10);
-  --shadow: 0 1px 2px rgba(10, 12, 16, 0.04), 0 20px 50px -28px rgba(10, 12, 16, 0.25);
+  --warn: #94570a;
+  --danger: #b8203a;
+  --violet: #5b3f9e;
 
-  --syn-key: #0369a1;
-  --syn-str: #047857;
-  --syn-num: #b45309;
-  --syn-kw: #6d28d9;
-  --syn-com: #9ca3af;
+  --syn-key: #2d5f8a;
+  --syn-str: #17705f;
+  --syn-num: #94570a;
+  --syn-com: #6a6079;
 }
 
 @theme inline {
@@ -73,30 +101,47 @@ html.light {
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
+  --color-hot: var(--hot);
+  --color-hot-ink: var(--hot-ink);
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
   --color-accent-ink: var(--accent-ink);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
+  --color-violet: var(--violet);
 
-  --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Site Sans', 'Site Arial', 'Site Roboto', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', 'Cascadia Code', Consolas, monospace;
+
+  /* Reading sizes: captions 13px, secondary 15px, body 16px on phones and 17px above.
+     Headlines have their own scale, see Type below. */
+  --text-cap: 0.8125rem;
+  --text-small: 0.9375rem;
+  --text-body: var(--body-size);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-glide: cubic-bezier(0.22, 0.7, 0.24, 1);
 }
 
 /* ─── Base ─────────────────────────────────────────────────── */
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: 0.5rem; /* sections bring their own generous top padding */
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
 }
+
+@media (width >= 64rem) { html { scroll-padding-top: 1.5rem; } }
+
+/* Behind a menu or dialog the page holds still, and keeps the room its scroll bar took so nothing shifts sideways */
+html[data-locked] { scrollbar-gutter: stable; }
+html[data-locked] body { overflow: hidden; }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
-  font-feature-settings: 'ss01', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -108,27 +153,11 @@ p, li, dd { text-wrap-style: pretty; }
 
 a, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
-/* Film grain: a static SVG noise layer that keeps flat dark surfaces from looking cheap */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-html.light body::after { opacity: 0.025; }
+::selection { background: var(--hot); color: var(--hot-ink); }
 
-::selection {
-  background: color-mix(in oklab, var(--accent) 35%, transparent);
-  color: var(--fg);
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 6px;
+/* In a layer, so a component that shows focus its own way can switch this off */
+@layer base {
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -141,279 +170,345 @@ html.light body::after { opacity: 0.025; }
 ::-webkit-scrollbar-thumb:hover { background: var(--faint); }
 
 @layer components {
-/* ─── Backgrounds ──────────────────────────────────────────── */
-.bg-grid {
-  background-image:
-    linear-gradient(to right, var(--grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
-  background-size: 56px 56px;
-}
+/* ─── Type ─────────────────────────────────────────────────────
+   Wide cut: the name, headlines and key numbers. Normal cut: everything
+   you read. Tracking tightens and lines close up as the size grows.   */
+.display { font-stretch: 125%; font-weight: 600; letter-spacing: -0.02em; line-height: 1.04; }
+.num { font-stretch: 125%; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
 
-.bg-dots {
-  background-image: radial-gradient(var(--grid) 1px, transparent 1px);
-  background-size: 18px 18px;
-}
+.t-name { font-size: min(16.8vw, 5.2rem); letter-spacing: -0.035em; line-height: 0.95; }
+@media (width >= 40rem) { .t-name { font-size: min(6.2rem, 20svh); } }
+@media (width >= 64rem) { .t-name { font-size: min(8.4vw, 13.2svh, 8.6rem); } }
+.t-stage { font-size: min(11.4vw, 1.9rem + 4vw, 5.6rem); letter-spacing: -0.034em; line-height: 1; } /* the thesis, alone on screen */
+.t-xl { font-size: clamp(1.9rem, 0.9rem + 5.2vw, 5rem); letter-spacing: -0.034em; line-height: 1.02; }
+.t-lg { font-size: clamp(1.8rem, 1.25rem + 2.7vw, 3.4rem); letter-spacing: -0.03em; line-height: 1.06; } /* section titles */
+/* Titles inside a section, in the normal cut */
+.t-md { font-size: clamp(1.45rem, 1.3rem + 0.7vw, 1.85rem); letter-spacing: -0.018em; line-height: 1.2; font-weight: 600; }
+.t-sm { font-size: 1.25rem; letter-spacing: -0.012em; line-height: 1.3; font-weight: 600; }
 
-.mask-fade-b {
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 40%, transparent 100%);
-}
+/* The house motion: type opens from narrow to wide, the way a forecast does, and always rests at
+   one width. The name moves along the typeface's own width axis, letter by letter, once. Headlines
+   open word by word with a transform instead, because re-typesetting them drops frames on phones. */
+.name > span { animation: open-letter 1.4s cubic-bezier(0.3, 0.2, 0.1, 1) both; animation-delay: calc(120ms + var(--i) * 40ms); }
+.open > span { display: inline-block; transform-origin: 0 50%; transition: transform calc(1s * var(--time, 1)) var(--glide), opacity calc(0.5s * var(--time, 1)) var(--soft); transition-delay: calc(var(--i) * 45ms * var(--time, 1)); }
+.text-center .open > span { transform-origin: 50% 50%; }
+:is(.reveal, .reveal-title):not(.is-in) .open > span { transform: scaleX(0.6); opacity: 0; }
+.open.on-load > span { animation: open-word 1.1s var(--out) both; animation-delay: calc(120ms + var(--i) * 70ms); }
 
-.hero-glow {
-  background:
-    radial-gradient(600px circle at 20% 20%, var(--glow), transparent 60%),
-    radial-gradient(500px circle at 85% 40%, color-mix(in oklab, var(--accent-2) 10%, transparent), transparent 60%);
-}
-
-/* ─── Cards ────────────────────────────────────────────────── */
-.card {
+/* ─── Surfaces ─────────────────────────────────────────────── */
+.panel {
   position: relative;
   background: var(--bg-elev);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
-  transition: border-color 0.25s ease, transform 0.25s ease, background-color 0.25s ease;
+  border-radius: 18px;
 }
+.btn, .field, .seg, .seg > button { corner-shape: squircle; }
 
-/* Pointer spotlight — --mx/--my set by a global pointermove listener */
-.spot::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%),
-      color-mix(in oklab, var(--accent) 9%, transparent), transparent 45%);
-}
-.spot::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%),
-      color-mix(in oklab, var(--accent) 55%, transparent), transparent 50%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
-.spot:hover::before,
-.spot:hover::after { opacity: 1; }
+/* Darker sections blend into their neighbours instead of starting at a line */
+.sunk { background: linear-gradient(var(--bg), transparent) top / 100% 12rem no-repeat, linear-gradient(transparent, var(--bg)) bottom / 100% 12rem no-repeat, var(--bg-sunk); }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   line-height: 1;
-  padding: 0.42rem 0.6rem;
-  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
   color: var(--muted);
   background: var(--surface);
   border: 1px solid var(--line);
   white-space: nowrap;
-  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
-}
-.chip:hover {
-  color: var(--fg);
-  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
 }
 
 kbd, .kbd {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   line-height: 1;
   padding: 0.22rem 0.38rem;
   border-radius: 5px;
   border: 1px solid var(--line-strong);
-  border-bottom-width: 2px;
   color: var(--muted);
   background: var(--surface);
 }
 
 /* ─── Buttons ──────────────────────────────────────────────── */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  height: 2.75rem;
-  padding: 0 1.15rem;
-  border-radius: 10px;
-  font-size: 0.9rem;
-  font-weight: 500;
+  gap: 0.55rem;
+  height: 3rem;
+  padding: 0 1.3rem;
+  border-radius: 16px;
+  font-size: 0.95rem;
+  font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.15s, box-shadow 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.25s var(--out), box-shadow 0.3s;
 }
-.btn:active { transform: translateY(1px); }
-.btn-primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 60%, transparent),
-              0 8px 30px -8px color-mix(in oklab, var(--accent) 55%, transparent);
-}
-.btn-primary:hover { background: color-mix(in oklab, var(--accent) 88%, white); }
+.btn:active { transform: scale(0.97); transition-duration: 0.2s, 0.2s, 0.2s, 0.08s, 0.3s; }
+.btn-primary { background: var(--hot); color: var(--hot-ink); }
+.btn-primary:hover { box-shadow: 0 0 0 5px color-mix(in oklab, var(--hot) 22%, transparent); }
 .btn-ghost {
-  background: var(--surface);
+  background: color-mix(in oklab, var(--bg) 55%, transparent);
   color: var(--fg);
   border: 1px solid var(--line-strong);
 }
 .btn-ghost:hover { background: var(--surface-hover); border-color: var(--faint); }
 .btn-icon {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 14px;
   color: var(--muted);
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: color-mix(in oklab, var(--bg) 55%, transparent);
 }
 .btn-icon:hover { color: var(--fg); border-color: var(--line-strong); background: var(--surface-hover); }
+
+/* ─── Segmented control ────────────────────────────────────── */
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg-sunk);
+}
+.seg > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border-radius: 11px;
+  font-size: 0.875rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.seg > button:hover { color: var(--fg); }
+.seg > button[aria-checked='true'] { background: var(--fg); color: var(--bg); font-weight: 550; }
+@media (pointer: coarse) { .seg > button { min-height: 2.75rem; } }
 
 /* ─── Form fields ──────────────────────────────────────────── */
 .field {
   width: 100%;
   background: var(--bg-sunk);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
   color: var(--fg);
-  font-size: 16px; /* ≥16px stops iOS from zooming on focus */
+  font-size: 16px; /* 16px or more stops iOS from zooming on focus */
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .field::placeholder { color: var(--faint); }
-.field:hover { border-color: var(--line-strong); }
+.field:hover { border-color: var(--faint); }
 .field:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 20%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 22%, transparent);
 }
+.field[aria-invalid='true'] { border-color: var(--danger); }
 
-/* ─── Range slider ───────────────────────────────────────── */
+/* ─── Range slider: 44px tall hit area, thin track ─────────── */
 .range {
   -webkit-appearance: none;
   appearance: none;
+  height: 44px;
+  margin: -10px 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.range::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 999px;
   background: linear-gradient(to right, var(--accent) var(--pct, 50%), var(--line-strong) var(--pct, 50%));
-  cursor: pointer;
 }
+.range::-moz-range-track { height: 6px; border-radius: 999px; background: var(--line-strong); }
+.range::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--accent); }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 18px; height: 18px; border-radius: 50%;
+  width: 24px; height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
   background: var(--bg-elev);
-  border: 2px solid var(--accent);
-  box-shadow: 0 2px 8px rgba(0,0,0,.3);
-  transition: transform .15s;
+  border: 3px solid var(--accent);
+  transition: transform 0.2s var(--out);
 }
-.range::-webkit-slider-thumb:hover { transform: scale(1.15); }
+.range:active::-webkit-slider-thumb { transform: scale(1.2); }
 .range::-moz-range-thumb {
-  width: 16px; height: 16px; border-radius: 50%;
+  width: 20px; height: 20px;
+  border-radius: 50%;
   background: var(--bg-elev);
-  border: 2px solid var(--accent);
+  border: 3px solid var(--accent);
 }
-
-@media (pointer: coarse) {
-  .range { height: 8px; }
-  .range::-webkit-slider-thumb { width: 26px; height: 26px; }
-  .range::-moz-range-thumb { width: 24px; height: 24px; }
-}
-
-/* Featured card: slow-moving gradient hairline */
-@property --ang { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
-.featured-ring { position: relative; isolation: isolate; border-color: transparent; }
-.featured-ring > .ring {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  background: conic-gradient(from var(--ang), var(--line-strong) 0 60%, color-mix(in oklab, var(--accent) 70%, transparent) 75%, color-mix(in oklab, var(--accent-2) 60%, transparent) 85%, var(--line-strong) 95%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: spin-ang 8s linear infinite;
-}
-@keyframes spin-ang { to { --ang: 360deg; } }
-
-.no-scrollbar { scrollbar-width: none; }
-.no-scrollbar::-webkit-scrollbar { display: none; }
-
-.pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
 
 /* ─── Links ────────────────────────────────────────────────── */
 .link-u {
   background-image: linear-gradient(currentColor, currentColor);
-  background-size: 0% 1px;
+  background-size: 100% 1px;
   background-position: 0 100%;
   background-repeat: no-repeat;
-  transition: background-size 0.3s ease, color 0.2s;
+  padding-bottom: 2px;
+  transition: background-size 0.45s var(--out), color 0.2s;
 }
-.link-u:hover { background-size: 100% 1px; }
+@media (hover: hover) { .link-u:hover { background-size: 0% 1px; background-position: 100% 100%; } }
 
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+
+/* ─── Hero ─────────────────────────────────────────────────────
+   A tall section with a sticky stage. While it is pinned, Hero.tsx fades and
+   moves the `.fly` elements with the scroll position. Each has a layer of its
+   own, so that happens without drawing it again. Below is how they start. */
+.hero:not([data-flat]) .fly { will-change: transform, opacity; }
+.hero { --stage: max(100svh, 660px); height: calc(var(--stage) + 95svh); }
+@media (width < 40rem) { .hero { --stage: max(100svh, 700px); } }
+@media (width < 22rem) { .hero { --stage: max(100svh, 780px); } }
+.hero-stage {
+  position: sticky;
+  /* On screens shorter than the stage, scroll to its bottom before sticking */
+  top: min(0px, calc(100svh - var(--stage)));
+  height: var(--stage);
+  overflow: hidden;
 }
+.hero-stage[data-past] .hero-out { visibility: hidden; }
+.hero-thesis {
+  opacity: 0;
+  /* a pool of background colour keeps the words readable over the brightest part of the fan */
+  background: radial-gradient(ellipse min(46rem, 94vw) 22rem at 50% 50%, color-mix(in oklab, var(--bg) 72%, transparent) 30%, transparent 100%);
+}
+
+/* In flight: a calm strip behind the menu, and a soft landing into the next section */
+.hero-veil { position: absolute; left: 0; right: 0; z-index: 2; opacity: 0; pointer-events: none; }
+.hero-veil.is-top { top: 0; height: 9rem; background: linear-gradient(to bottom, var(--bg) 30%, transparent); }
+.hero-veil.is-end { bottom: 0; height: 46%; background: linear-gradient(to top, var(--bg) 4%, transparent); }
+
+/* No flight when motion is off or a phone is held sideways: the thought follows below the chart */
+.hero[data-flat] { height: auto; }
+.hero[data-flat] .hero-stage { position: relative; top: 0; }
+@media (width < 64rem) and (height < 34rem) { .hero[data-flat] .hero-stage { height: auto; min-height: 100svh; } }
+}
+
+/* On phones the project picture stays pinned while its text scrolls underneath */
+@media (width < 40rem), (width < 64rem) and (height >= 34rem) {
+  .scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--bg), transparent 10%, transparent 74%, var(--bg) 97%); pointer-events: none; }
+  .scene::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 2rem; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+}
+
+/* ─── Scroll-linked pieces ─────────────────────────────────── */
+
+/* The experience timeline: hot at "now", cooling towards the past. A light rests at 62% of the screen
+   while the line runs past it, and everything above it is lit. Sticky positioning does this inside
+   the browser, so it needs no script and cannot trail behind the scroll. */
+.trace { --x: 7px; }
+@media (width >= 64rem) { .trace { --x: 16rem; } }
+.trace-track { position: absolute; top: 0.7rem; bottom: 0; left: var(--x); width: 2px; margin-left: -1px; }
+.trace-line { position: absolute; inset: 0; clip-path: inset(0); background: linear-gradient(to bottom, var(--hot), #5ec962 30%, #21918c 60%, #3b528b); }
+.trace-line > span, .trace-head { display: block; position: sticky; top: 62svh; height: 0; }
+.trace-line > span::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 600svh; background: linear-gradient(var(--line), var(--line)), var(--bg-sunk); } /* still to come */
+.trace-head::before {
+  content: ''; position: absolute; left: -6px; top: -7px; width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle, var(--fg) 20%, color-mix(in oklab, var(--accent) 60%, transparent) 45%, transparent 70%);
+}
+.trace-node {
+  position: absolute; left: var(--x); top: 0.45rem; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%;
+  background: var(--bg-sunk); border: 2px solid var(--faint);
+}
+.trace-node.is-now { background: var(--hot); border-color: var(--hot); box-shadow: 0 0 0 6px color-mix(in oklab, var(--hot) 20%, transparent); }
 
 /* ─── Motion ───────────────────────────────────────────────── */
+/* `--time` comes from fx/reveal.ts: 1 at reading speed, less the faster the page moves, 0 for what a jump went past */
 .reveal {
   opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: var(--d, 0ms);
+  transform: translate3d(0, 24px, 0);
+  transition: opacity calc(0.5s * var(--time, 1)) var(--soft), transform calc(0.9s * var(--time, 1)) var(--glide);
+  transition-delay: calc(var(--d, 0ms) * var(--time, 1));
 }
 .reveal.is-in { opacity: 1; transform: none; }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
   to { opacity: 1; transform: none; }
 }
-.rise { animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+.rise { animation: rise 0.9s var(--out) both; animation-delay: var(--d, 0ms); }
+
+@keyframes open-letter { from { font-stretch: 75%; opacity: 0; } 35% { opacity: 1; } }
+@keyframes open-word { from { transform: scaleX(0.6); opacity: 0; } }
+
+/* Lines that draw themselves; give the path pathLength={1} */
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.draw { stroke-dasharray: 1; animation: draw 1.2s cubic-bezier(0.5, 0, 0.3, 1) both; }
 
 @keyframes blink { 50% { opacity: 0; } }
 .caret { animation: blink 1.05s steps(1) infinite; }
 
 @keyframes ping-soft {
-  0% { transform: scale(1); opacity: 0.7; }
-  80%, 100% { transform: scale(2.4); opacity: 0; }
+  0% { transform: scale(1); opacity: 0.8; }
+  80%, 100% { transform: scale(3); opacity: 0; }
 }
-.ping { animation: ping-soft 2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.ping { animation: ping-soft 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
 
-@keyframes draw { to { stroke-dashoffset: 0; } }
-.draw {
-  stroke-dasharray: var(--len, 1000);
-  stroke-dashoffset: var(--len, 1000);
-}
-.is-in .draw, .draw.is-in { animation: draw 1.8s cubic-bezier(0.4, 0, 0.2, 1) forwards; animation-delay: 0.2s; }
+@keyframes pop { from { transform: scale(0); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+.pop { animation: pop 0.45s var(--out) both; }
 
 @keyframes palette-in {
-  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  from { opacity: 0; transform: translateY(-10px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
-.palette-in { animation: palette-in 0.18s ease-out both; }
+.palette-in { animation: palette-in 0.22s var(--out) both; }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-.fade-in { animation: fade-in 0.18s ease-out both; }
+.fade-in { animation: fade-in 0.2s ease-out both; }
 
-/* Terminal scroll area */
+/* What a dialog, menu or message does on its way out; see usePresence */
+@keyframes fade-out { to { opacity: 0; } }
+.leaving { animation: fade-out 0.17s ease-in both; pointer-events: none; }
+html[data-vt-new] .leaving { display: none; } /* the page change below already fades it */
+
+/* Page changes. Theme: spreads out from the button. View: the new version fades in over the old one,
+   so what stays the same does not flicker. Travel: a far jump, see goTo. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition { pointer-events: none; } /* the page can be used while it changes */
+@keyframes vt-spread { from { clip-path: circle(0 at var(--vx, 50%) var(--vy, 0)); } to { clip-path: circle(150vmax at var(--vx, 50%) var(--vy, 0)); } }
+html[data-vt='theme']::view-transition-new(root) { animation: vt-spread 0.75s cubic-bezier(0.5, 0, 0.2, 1) both; }
+html[data-vt='view']::view-transition-new(root) { animation: fade-in 0.35s var(--soft) both; }
+
+@keyframes travel-out { to { opacity: 0; transform: translateY(calc(var(--way) * -4.5rem)); } }
+@keyframes travel-in { from { opacity: 0; transform: translateY(calc(var(--way) * 7rem)); } }
+/* The bars stay where they are. An open menu leaves together with the page it covers. */
+html[data-vt='travel'] :is(.site-header:not([data-menu]), .site-header[data-menu] > .site-bar) { view-transition-name: site-header; }
+html[data-vt='travel'] .thumb-bar { view-transition-name: thumb-bar; }
+html[data-vt='travel']::view-transition-old(root) { animation: travel-out 0.2s cubic-bezier(0.4, 0, 1, 1) both; }
+html[data-vt='travel']::view-transition-new(root) { animation: travel-in 0.56s var(--glide) 0.13s both; }
+
 .term-scroll { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .term-scroll::-webkit-scrollbar { width: 6px; }
 .term-scroll::-webkit-scrollbar-thumb { border: 0; }
 
+/* Reduced motion (OS setting) and the site's own pause button behave the same:
+   everything jumps to its finished, readable state. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
     animation-delay: 0s !important;
-    transition-delay: 0s !important;
     animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
     transition-duration: 0.001ms !important;
   }
   .reveal { opacity: 1; transform: none; }
-  .draw { stroke-dashoffset: 0; }
+  .lit > span { opacity: 1 !important; }
+  .trace-line > span, .trace-head { display: none; }
+}
+html[data-still] .lit > span { opacity: 1 !important; }
+html[data-still] *, html[data-still] *::before, html[data-still] *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
 }

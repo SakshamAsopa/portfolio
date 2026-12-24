@@ -3,117 +3,133 @@ import { Download, Menu, Search, X } from 'lucide-react';
 import { NAV, PROFILE } from './data';
 import ThemeToggle from './ThemeToggle';
 import ViewToggle from './ViewToggle';
-import { goTo } from './lib';
+import { GithubIcon, LinkedinIcon, Logo } from './ui';
+import { clamp, clamp01, follow, lockPage, onScrollFrame } from './fx/scroll';
+import { usePresence } from './fx/motion';
+import { goTo } from './fx/travel';
 
 export default function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
-  const [scrolled, setScrolled] = useState(false);
-  const [active, setActive] = useState<string>('');
+  const [active, setActive] = useState('');
   const [open, setOpen] = useState(false);
+  const menuThere = usePresence(open);
   const [hidden, setHidden] = useState(false);
+  const [past, setPast] = useState(false); // past the hero, where the name is already on screen
   const barRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const markRef = useRef<HTMLSpanElement>(null);
 
-  // Scroll progress + "scrolled" border, rAF-throttled
   useEffect(() => {
-    let raf = 0;
-    let lastY = scrollY;
     const small = matchMedia('(max-width: 1023px)');
-    const update = () => {
-      raf = 0;
-      // On phones and tablets, tuck the header away while reading and bring it back on any upward scroll
-      const y = scrollY;
-      if (small.matches) {
-        if (y < 80 || y < lastY - 6) setHidden(false);
-        else if (y > lastY + 6) setHidden(true);
-      } else setHidden(false);
-      lastY = y;
-      const max = document.documentElement.scrollHeight - innerHeight;
-      const p = max > 0 ? scrollY / max : 0;
-      if (barRef.current) barRef.current.style.transform = `scaleX(${p})`;
-      setScrolled(scrollY > 8);
-    };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
-    addEventListener('scroll', onScroll, { passive: true });
-    addEventListener('resize', onScroll);
-    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); cancelAnimationFrame(raf); };
+    const hero = document.getElementById('top');
+    const end = (vh: number) => Math.max(1, document.documentElement.scrollHeight - vh);
+    let was = scrollY, turn = was; // `turn` is where the page last changed direction
+    const offHeader = onScrollFrame((vh, jumped) => {
+      const y = clamp(scrollY, 0, end(vh)); // leaves out the rubber band at either end
+      if (jumped) turn = y;
+      else if ((y - was) * (was - turn) < 0) turn = was;
+      was = y;
+      // On phones and tablets, tuck the header away while reading; scrolling up a little brings it back
+      if (!small.matches || y < 80 || y < turn - 12) setHidden(false);
+      else if (y > turn + 24) setHidden(true);
+      setPast(!!hero && hero.getBoundingClientRect().bottom < vh * 0.9);
+    });
+    const offBar = follow(
+      (vh) => clamp01(scrollY / end(vh)),
+      (p) => { if (barRef.current) barRef.current.style.clipPath = `inset(0 ${(100 - p * 100).toFixed(2)}% 0 0)`; },
+    );
+    return () => { offHeader(); offBar(); };
   }, []);
 
-  // Active section
   useEffect(() => {
-    const els = NAV.map((n) => document.getElementById(n.id)).filter(Boolean) as HTMLElement[];
     const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
-      },
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id === 'top' ? '' : e.target.id); }),
       { rootMargin: '-45% 0px -50% 0px' },
     );
-    els.forEach((el) => io.observe(el));
-    const hero = document.getElementById('top');
-    const heroIo = new IntersectionObserver(([e]) => { if (e.isIntersecting) setActive(''); }, { rootMargin: '-45% 0px -50% 0px' });
-    if (hero) heroIo.observe(hero);
-    return () => { io.disconnect(); heroIo.disconnect(); };
+    ['top', ...NAV.map((n) => n.id)].forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el); });
+    return () => io.disconnect();
   }, []);
 
-  // Lock scroll & close on Escape while the mobile sheet is open
+  // Slide the marker under the active link
+  useEffect(() => {
+    const mark = markRef.current;
+    const list = listRef.current;
+    if (!mark || !list) return;
+    const place = () => {
+      const a = list.querySelector<HTMLElement>('[aria-current]');
+      mark.style.opacity = a ? '1' : '0';
+      if (a) mark.style.transform = `translateX(${a.offsetLeft + 12}px) scaleX(${(a.offsetWidth - 24) / 100})`;
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [active]);
+
+  // While the menu is open: lock scroll, close on Escape, keep focus out of the page behind
   useEffect(() => {
     if (!open) return;
+    const behind = ['main', 'footer'].map((id) => document.getElementById(id));
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.body.style.overflow = 'hidden';
+    const wide = matchMedia('(min-width: 1024px)');
+    const onWide = () => { if (wide.matches) setOpen(false); };
+    behind.forEach((el) => { if (el) el.inert = true; });
+    const unlock = lockPage();
     addEventListener('keydown', onKey);
-    return () => { document.body.style.overflow = ''; removeEventListener('keydown', onKey); };
+    wide.addEventListener('change', onWide);
+    return () => {
+      behind.forEach((el) => { if (el) el.inert = false; });
+      unlock();
+      removeEventListener('keydown', onKey);
+      wide.removeEventListener('change', onWide);
+    };
   }, [open]);
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-
-  const nav = (id: string) => { setOpen(false); goTo(id); };
+  const go = (id: string) => goTo(id, () => setOpen(false));
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-50 transition-[background-color,border-color,transform] duration-300 ${scrolled || open ? 'bg-bg/80 backdrop-blur-xl border-b border-line' : 'border-b border-transparent'} ${hidden && !open ? '-translate-y-full' : ''}`}
+      data-menu={open || undefined}
+      className={`site-header fixed top-0 inset-x-0 z-50 pt-[env(safe-area-inset-top)] transition-transform duration-500 ease-glide ${hidden && !open ? '-translate-y-full' : ''}`}
     >
+      <div className={`absolute inset-0 -z-10 transition-opacity duration-500 ${open ? 'bg-bg' : 'bg-bg/85 backdrop-blur-md'} ${past || open ? '' : 'opacity-0'}`} aria-hidden="true" />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 btn btn-primary z-10">Skip to content</a>
 
-      <div className="mx-auto max-w-6xl px-5 sm:px-8 h-16 flex items-center justify-between gap-4 pt-[env(safe-area-inset-top)] box-content">
-        <a href="#top" onClick={(e) => { e.preventDefault(); nav('top'); }} className="group flex items-center gap-2 font-mono text-sm text-fg" aria-label={`${PROFILE.name}, back to top`}>
-          <span className="text-accent">~/</span>
-          <span>saksham</span>
-          <span className="caret inline-block w-2 h-4 bg-accent translate-y-[1px]" aria-hidden="true" />
+      <div className="site-bar mx-auto max-w-[1240px] px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+        <a href="#top" onClick={(e) => { e.preventDefault(); go('top'); }} className="group flex items-center gap-3 min-h-11 text-fg" aria-label={`${PROFILE.name}, back to top`}>
+          <Logo className="w-6 h-6 text-hot transition-transform duration-500 ease-out-expo group-hover:rotate-90" />
+          <span className={`display text-small pt-0.5 max-[359px]:hidden transition duration-500 ease-out-expo ${past || open ? '' : 'opacity-0 -translate-x-2'}`}>{PROFILE.name}</span>
         </a>
 
         <nav aria-label="Primary" className="hidden lg:block">
-          <ul className="flex items-center gap-1 font-mono text-[13px]">
-            {NAV.map((n, i) => (
+          <ul ref={listRef} className="relative flex items-center text-small">
+            {NAV.map((n) => (
               <li key={n.id}>
                 <a
                   href={`#${n.id}`}
-                  onClick={(e) => { e.preventDefault(); nav(n.id); }}
+                  onClick={(e) => { e.preventDefault(); go(n.id); }}
                   aria-current={active === n.id ? 'true' : undefined}
-                  className={`relative px-3 py-2 rounded-md transition-colors ${active === n.id ? 'text-fg' : 'text-muted hover:text-fg'}`}
+                  className={`flex items-center h-11 px-3 transition-colors ${active === n.id ? 'text-fg' : 'text-muted hover:text-fg'}`}
                 >
-                  <span className={active === n.id ? 'text-accent' : 'text-faint'}>0{i + 1}.</span>
                   {n.label}
-                  {active === n.id && <span className="absolute left-3 right-3 -bottom-[13px] h-px bg-accent" aria-hidden="true" />}
                 </a>
               </li>
             ))}
+            <li aria-hidden="true" className="absolute left-0 bottom-1.5 pointer-events-none">
+              <span ref={markRef} className="block w-[100px] h-0.5 rounded-full bg-hot origin-left opacity-0 transition duration-500 ease-out-expo" />
+            </li>
           </ul>
         </nav>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenPalette}
-            className="hidden sm:inline-flex btn btn-ghost h-10 px-3 text-muted hover:text-fg gap-3 font-normal"
-            aria-label="Open command palette"
-          >
-            <Search size={15} strokeWidth={1.75} />
-            <span className="text-[13px]">Search</span>
-            <span className="flex gap-1"><kbd>{isMac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></span>
+          <ViewToggle className="hidden xl:inline-flex" />
+          <button type="button" onClick={onOpenPalette} className="hidden sm:inline-flex btn btn-icon" aria-label="Search and commands" title={`Search and commands (${isMac ? '⌘' : 'Ctrl'} K)`}>
+            <Search size={17} strokeWidth={1.75} />
           </button>
-          <a href={PROFILE.cv} download className="hidden sm:inline-flex btn btn-ghost h-10 px-3 text-[13px]" aria-label="Download CV (PDF)">
-            <Download size={15} strokeWidth={1.75} /> CV
-          </a>
           <ThemeToggle />
+          <a href={PROFILE.cv} download className="hidden sm:inline-flex btn btn-ghost h-11 px-4 text-sm" aria-label="Download CV (PDF)">
+            <Download size={16} strokeWidth={1.75} /> CV
+          </a>
           <button
             type="button"
             className="lg:hidden btn btn-icon"
@@ -122,41 +138,41 @@ export default function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
             aria-controls="mobile-menu"
             aria-label={open ? 'Close menu' : 'Open menu'}
           >
-            {open ? <X size={18} /> : <Menu size={18} />}
+            {open ? <X size={19} /> : <Menu size={19} />}
           </button>
         </div>
       </div>
 
-      {/* progress */}
-      <div ref={barRef} className="absolute left-0 right-0 bottom-[-1px] h-px origin-left bg-accent" style={{ transform: 'scaleX(0)' }} aria-hidden="true" />
+      {/* How far through the page you are, on the same scale as everything else */}
+      <div ref={barRef} className="absolute inset-x-0 bottom-0 h-0.5" style={{ background: 'var(--scale)', clipPath: 'inset(0 100% 0 0)' }} aria-hidden="true" />
 
-      {open && (
-        <div id="mobile-menu" className="lg:hidden fade-in border-t border-line bg-bg h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain">
-          <nav aria-label="Mobile" className="px-5 pt-4 pb-10">
-            <ul className="space-y-1">
+      {menuThere && (
+        <div id="mobile-menu" inert={!open} className={`lg:hidden ${open ? 'fade-in' : 'leaving'} h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain bg-bg`}>
+          <nav aria-label="Mobile" className="min-h-full flex flex-col px-5 sm:px-8 pt-3 pb-safe">
+            <ul>
               {NAV.map((n, i) => (
-                <li key={n.id}>
+                <li key={n.id} className="border-b border-line">
                   <a
                     href={`#${n.id}`}
-                    onClick={(e) => { e.preventDefault(); nav(n.id); }}
-                    style={{ animationDelay: `${i * 35}ms` }}
-                    className={`rise flex items-center gap-4 py-4 border-b border-line text-[1.7rem] font-medium tracking-tight ${active === n.id ? 'text-accent' : 'text-fg'}`}
+                    onClick={(e) => { e.preventDefault(); go(n.id); }}
+                    style={{ animationDelay: `${i * 40}ms` }}
+                    className={`rise display flex items-center h-[4.1rem] text-[2rem] ${active === n.id ? 'text-hot' : 'text-fg'}`}
                   >
-                    <span className="font-mono text-sm text-faint w-6">0{i + 1}</span>
-                    <span className="flex-1">{n.label}</span>
-                    <span className="text-faint text-base" aria-hidden="true">→</span>
+                    {n.label}
                   </a>
                 </li>
               ))}
             </ul>
-            <div className="mt-8 flex items-center justify-between gap-3">
-              <span className="text-sm text-muted">Detail level</span>
+            <div className="mt-6 flex items-center justify-between gap-3">
+              <span className="text-small text-muted">Level of detail</span>
               <ViewToggle />
             </div>
-            <a href={PROFILE.cv} download className="btn btn-primary w-full h-12 mt-6"><Download size={16} /> Download CV</a>
-            <button type="button" onClick={() => { setOpen(false); onOpenPalette(); }} className="btn btn-ghost w-full h-12 mt-3">
-              <Search size={16} /> Search & commands
-            </button>
+            <div className="mt-auto pt-6 pb-2 grid grid-cols-[1fr_auto_auto_auto] gap-2">
+              <a href={PROFILE.cv} download className="btn btn-primary"><Download size={17} /> Download CV</a>
+              <button type="button" onClick={() => { setOpen(false); onOpenPalette(); }} className="btn btn-icon w-12 h-12" aria-label="Search and commands"><Search size={18} /></button>
+              <a href={PROFILE.github} target="_blank" rel="noopener noreferrer" className="btn btn-icon w-12 h-12" aria-label="GitHub profile"><GithubIcon width={19} height={19} /></a>
+              <a href={PROFILE.linkedin} target="_blank" rel="noopener noreferrer" className="btn btn-icon w-12 h-12" aria-label="LinkedIn profile"><LinkedinIcon width={18} height={18} /></a>
+            </div>
           </nav>
         </div>
       )}

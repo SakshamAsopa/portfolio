@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download, Mail } from 'lucide-react';
 import { PROFILE } from './data';
-import { goTo } from './lib';
+import { goTo } from './fx/travel';
 
 /**
  * Thumb-reach action bar for phones. Appears once the hero is out of view,
@@ -12,17 +12,16 @@ export default function MobileBar() {
   const [atContact, setAtContact] = useState(false);
 
   useEffect(() => {
-    const hero = document.getElementById('top');
-    const contact = document.getElementById('contact');
     const ios: IntersectionObserver[] = [];
-    if (hero) {
-      const io = new IntersectionObserver(([e]) => setPastHero(!e.isIntersecting), { rootMargin: '-35% 0px 0px 0px' });
-      io.observe(hero); ios.push(io);
-    }
-    if (contact) {
-      const io = new IntersectionObserver(([e]) => setAtContact(e.isIntersecting), { threshold: 0.05 });
-      io.observe(contact); ios.push(io);
-    }
+    const watch = (id: string, set: (v: boolean) => void, options: IntersectionObserverInit) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const io = new IntersectionObserver(([e]) => set(e.isIntersecting), options);
+      io.observe(el);
+      ios.push(io);
+    };
+    watch('top', (v) => setPastHero(!v), {});
+    watch('contact', setAtContact, { threshold: 0.05 });
     return () => ios.forEach((io) => io.disconnect());
   }, []);
 
@@ -30,21 +29,12 @@ export default function MobileBar() {
 
   return (
     <div
-      className={`lg:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3 pb-safe bg-gradient-to-t from-bg via-bg/95 to-transparent transition-transform duration-300 ${show ? 'translate-y-0' : 'translate-y-full pointer-events-none'}`}
-      aria-hidden={!show}
+      className={`thumb-bar lg:hidden short:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-6 pb-safe bg-gradient-to-t from-bg via-bg/90 to-transparent transition-transform duration-500 ease-glide ${show ? 'translate-y-0' : 'translate-y-full pointer-events-none'}`}
+      inert={!show}
     >
-      <div className="flex gap-2 rounded-2xl border border-line-strong bg-bg-elev/90 backdrop-blur-xl p-1.5 shadow-2xl">
-        <a href={PROFILE.cv} download tabIndex={show ? 0 : -1} className="btn btn-ghost h-12 flex-1 border-transparent bg-transparent">
-          <Download size={16} /> CV
-        </a>
-        <a
-          href="#contact"
-          tabIndex={show ? 0 : -1}
-          onClick={(e) => { e.preventDefault(); goTo('contact'); }}
-          className="btn btn-primary h-12 flex-[1.6]"
-        >
-          <Mail size={16} /> Get in touch
-        </a>
+      <div className="mx-auto max-w-md flex gap-2">
+        <a href={PROFILE.cv} download className="btn btn-ghost flex-1 bg-bg-elev"><Download size={17} /> CV</a>
+        <a href="#contact" onClick={(e) => { e.preventDefault(); goTo('contact'); }} className="btn btn-primary flex-[1.7]"><Mail size={17} /> Get in touch</a>
       </div>
     </div>
   );

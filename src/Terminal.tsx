@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { EDUCATION, EXPERIENCE, NAV, PROFILE, PROJECTS, SKILLS } from './data';
 import { useTheme } from './useTheme';
-import { goTo, prefersReducedMotion } from './lib';
+import { goTo } from './fx/travel';
+import { isStill } from './fx/motion';
 
 interface Entry { id: number; cmd?: string; out: ReactNode }
 
@@ -18,7 +19,7 @@ const Prompt = () => (
 
 const NEOFETCH = (
   <div className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-0">
-    <pre className="hidden sm:block text-accent leading-[1.35] text-[11px] select-none" aria-hidden="true">{
+    <pre className="hidden sm:block text-accent leading-[1.35] text-[12px] select-none" aria-hidden="true">{
 `   ▄▄▄▄▄▄▄
   ██ ▄▄▄ ██
   ██ ███ ██
@@ -54,7 +55,7 @@ const HELP: [string, string][] = [
 
 export default function Terminal() {
   const { toggleTheme } = useTheme();
-  const [reduce] = useState(prefersReducedMotion);
+  const [reduce] = useState(isStill);
   const [entries, setEntries] = useState<Entry[]>(() => (reduce ? [{ id: -2, cmd: 'neofetch', out: NEOFETCH }, { id: -1, out: HINT }] : []));
   const [typing, setTyping] = useState('');
   const [booted, setBooted] = useState(reduce);
@@ -157,8 +158,8 @@ export default function Terminal() {
         case 'goto':
         case 'cd': {
           const target = (args[0] || '').replace(/^[#./~]+/, '').toLowerCase();
-          const hit = NAV.find((n) => n.id === target || n.label === target);
-          if (!hit) return <span className="text-danger">no such section: {args[0] || '(none)'} <C>— try {NAV.map((n) => n.label).join(', ')}</C></span>;
+          const hit = NAV.find((n) => n.id === target || n.label.toLowerCase() === target);
+          if (!hit) return <span className="text-danger">no such section: {args[0] || '(none)'} <C>— try {NAV.map((n) => n.label.toLowerCase()).join(', ')}</C></span>;
           setTimeout(() => goTo(hit.id), 150);
           return <C>→ jumping to #{hit.id}</C>;
         }
@@ -170,7 +171,7 @@ export default function Terminal() {
         case 'echo':
           return args.join(' ');
         case 'sudo':
-          return <span className="text-warn">nice try. this incident will be reported. 🙂</span>;
+          return <span className="text-warn">nice try. this incident will be reported.</span>;
         case 'rm':
           return <span className="text-warn">let's not.</span>;
         case 'clear':
@@ -206,15 +207,12 @@ export default function Terminal() {
   };
 
   return (
-    <div className="card overflow-hidden font-mono text-[12.5px] sm:text-[13px]" onClick={() => { if (!window.getSelection()?.toString()) inputRef.current?.focus({ preventScroll: true }); }}>
-      <div className="flex items-center gap-2 px-4 h-10 border-b border-line bg-surface">
-        <span className="w-3 h-3 rounded-full bg-[#ff5f57]" aria-hidden="true" />
-        <span className="w-3 h-3 rounded-full bg-[#febc2e]" aria-hidden="true" />
-        <span className="w-3 h-3 rounded-full bg-[#28c840]" aria-hidden="true" />
-        <span className="flex-1 text-center text-faint text-xs truncate">saksham@asopa: ~ — zsh</span>
-        <span className="w-12" aria-hidden="true" />
+    <div className="panel overflow-hidden font-mono text-cap transition-colors focus-within:border-accent" onClick={() => { if (!window.getSelection()?.toString()) inputRef.current?.focus({ preventScroll: true }); }}>
+      <div className="flex items-center justify-between gap-3 px-5 h-11 border-b border-line text-faint">
+        <span className="truncate">saksham@asopa: ~</span>
+        <span>try <span className="text-fg">help</span></span>
       </div>
-      <div ref={bodyRef} className="term-scroll h-[300px] sm:h-[380px] overflow-y-auto p-4 sm:p-5 text-muted cursor-text" aria-live="polite">
+      <div ref={bodyRef} className="term-scroll h-[340px] sm:h-[430px] overflow-y-auto p-5 text-muted cursor-text" aria-live="polite">
         {entries.map((e) => (
           <div key={e.id} className="mb-3">
             {e.cmd !== undefined && <p className="text-fg"><Prompt />{e.cmd}</p>}
@@ -225,7 +223,7 @@ export default function Terminal() {
           <p className="text-fg"><Prompt />{typing}<span className="caret inline-block w-[7px] h-[15px] bg-accent align-[-2px] ml-px" aria-hidden="true" /></p>
         )}
         {booted && (
-          <label className="flex items-center text-fg">
+          <label className="flex items-center gap-[1ch] text-fg text-base sm:text-cap">
             <Prompt />
             <span className="sr-only">Terminal command</span>
             <input
@@ -240,7 +238,7 @@ export default function Terminal() {
               spellCheck={false}
               enterKeyHint="send"
               placeholder="type help"
-              className="flex-1 min-w-0 bg-transparent outline-none text-fg text-base sm:text-[13px] placeholder:text-faint/70 caret-[var(--accent)]"
+              className="flex-1 min-w-0 bg-transparent outline-none text-fg placeholder:text-faint caret-[var(--accent)]"
             />
           </label>
         )}

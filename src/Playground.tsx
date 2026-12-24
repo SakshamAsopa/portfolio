@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Info, Lightbulb, TrendingUp, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { Lightbulb } from 'lucide-react';
+import { useTheme } from './useTheme';
+import { withTransition } from './lib';
+import { isStill } from './fx/motion';
+import { viridis } from './fx/viridis';
+import { rng } from './fx/posterior';
 
 /* ═══════════════════════════════════════════════════════════════
    Model playground — illustrative demos on synthetic data.
@@ -13,28 +18,47 @@ const inrShort = (n: number) => {
   return inr(n);
 };
 
-function rng(seed: number) {
-  return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+/** Glides a list of numbers to new values, so charts move instead of jumping */
+function useGlide(target: number[], ms = 480) {
+  const [now, setNow] = useState(target);
+  const at = useRef(target);
+  const key = target.join();
+  useEffect(() => {
+    const to = key.split(',').map(Number);
+    const from = at.current;
+    const still = isStill();
+    const start = performance.now();
+    let raf = requestAnimationFrame(function step(t) {
+      const k = still ? 1 : Math.min(1, Math.max(0, (t - start) / ms));
+      const e = 1 - Math.pow(1 - k, 3);
+      at.current = to.map((v, i) => from[i] + (v - from[i]) * e);
+      setNow(at.current);
+      if (k < 1) raf = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [key, ms]);
+  return now;
 }
+
+/* ─── Controls ──────────────────────────────────────────────── */
 
 function Segmented<T extends string | number>({ label, value, options, onChange }: {
   label: string; value: T; options: { v: T; l: string }[]; onChange: (v: T) => void;
 }) {
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = (options.findIndex((o) => o.v === value) + step + options.length) % options.length;
+    onChange(options[i].v);
+    (e.currentTarget.children[i] as HTMLElement).focus();
+  };
   return (
     <div>
-      <p className="text-xs text-muted mb-2">{label}</p>
-      <div role="radiogroup" aria-label={label} className="flex p-1 rounded-lg border border-line bg-bg-sunk">
+      <p className="mb-2 text-small text-muted">{label}</p>
+      <div role="radiogroup" aria-label={label} onKeyDown={onKey} className="seg w-full [&>button]:flex-1 [&>button]:px-1">
         {options.map((o) => (
-          <button
-            key={String(o.v)}
-            type="button"
-            role="radio"
-            aria-checked={value === o.v}
-            onClick={() => onChange(o.v)}
-            className={`flex-1 h-8 rounded-md text-[13px] transition-colors ${value === o.v ? 'bg-bg-elev text-fg border border-line-strong shadow-sm' : 'text-muted hover:text-fg border border-transparent'}`}
-          >
-            {o.l}
-          </button>
+          <button key={String(o.v)} type="button" role="radio" aria-checked={value === o.v} tabIndex={value === o.v ? 0 : -1} onClick={() => onChange(o.v)}>{o.l}</button>
         ))}
       </div>
     </div>
@@ -44,12 +68,11 @@ function Segmented<T extends string | number>({ label, value, options, onChange 
 function Slider({ id, label, value, min, max, step = 1, onChange, fmt }: {
   id: string; label: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void; fmt: (n: number) => string;
 }) {
-  const pct = ((value - min) / (max - min)) * 100;
   return (
     <div>
-      <div className="flex items-baseline justify-between mb-2">
-        <label htmlFor={id} className="text-xs text-muted">{label}</label>
-        <span className="font-mono text-sm text-fg">{fmt(value)}</span>
+      <div className="flex items-baseline justify-between gap-4">
+        <label htmlFor={id} className="text-small text-muted">{label}</label>
+        <span className="text-base font-semibold text-fg">{fmt(value)}</span>
       </div>
       <input
         id={id}
@@ -58,10 +81,20 @@ function Slider({ id, label, value, min, max, step = 1, onChange, fmt }: {
         max={max}
         step={step}
         value={value}
+        aria-valuetext={fmt(value)}
         onChange={(e) => onChange(Number(e.target.value))}
         className="range w-full"
-        style={{ '--pct': `${pct}%` } as React.CSSProperties}
+        style={{ '--pct': `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
       />
+    </div>
+  );
+}
+
+function Takeaway({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-[16px] bg-surface-hover p-5">
+      <p className="flex items-center gap-2 text-small font-semibold text-fg"><Lightbulb size={17} className="text-hot" /> {title}</p>
+      <p className="mt-2 text-small sm:text-base leading-relaxed text-muted" aria-live="polite">{children}</p>
     </div>
   );
 }
@@ -69,185 +102,179 @@ function Slider({ id, label, value, min, max, step = 1, onChange, fmt }: {
 /* ─── Forecast demo ─────────────────────────────────────────── */
 
 const HIST = 24;
+const AHEAD = 12;
+const N = HIST + AHEAD;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function monthLabel(offset: number) {
   // offset 0 = most recent full month
   const now = new Date();
   const d = new Date(now.getFullYear(), now.getMonth() - 1 + offset, 1);
-  return `${MONTHS[d.getMonth()]} '${String(d.getFullYear()).slice(2)}`;
+  return `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
 }
 
 const VOL = { calm: 0.018, normal: 0.032, volatile: 0.055 } as const;
 type Vol = keyof typeof VOL;
 
+const base = (t: number) => 41000 * (1 + 0.0045 * t) + 2400 * Math.sin((2 * Math.PI * (t + 2)) / 12);
+const HISTORY = (() => { const r = rng(11); return Array.from({ length: HIST }, (_, t) => base(t) + (r() - 0.5) * 1800); })();
+const LAST = HISTORY[HIST - 1];
+const Z = { 80: 1.2816, 95: 1.96 } as const;
+/** Nested bands, widest first, as fractions of the chosen range */
+const BANDS = [1, 0.82, 0.64, 0.46, 0.28, 0.12];
+
 function ForecastDemo() {
+  const { isDark } = useTheme();
   const [h, setH] = useState(6);
   const [vol, setVol] = useState<Vol>('normal');
   const [conf, setConf] = useState<80 | 95>(80);
   const [tonnes, setTonnes] = useState(500);
   const [hover, setHover] = useState<number | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  const [boxW, setBoxW] = useState(640);
+  const [W, setW] = useState(640);
 
   // Draw in real pixels so labels stay readable on phones
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setBoxW(Math.max(280, Math.round(e.contentRect.width))));
+    const ro = new ResizeObserver(([e]) => setW(Math.max(270, Math.round(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const base = (t: number) => 41000 * (1 + 0.0045 * t) + 2400 * Math.sin((2 * Math.PI * (t + 2)) / 12);
+  const half = (k: number, v: number = VOL[vol], z: number = Z[conf]) => base(HIST - 1 + k) * v * Math.sqrt(k) * z;
+  const fc = useMemo(() => Array.from({ length: h }, (_, i) => {
+    const k = i + 1, mean = base(HIST - 1 + k), w = base(HIST - 1 + k) * VOL[vol] * Math.sqrt(k) * Z[conf];
+    return { mean, lo: mean - w, hi: mean + w };
+  }), [h, vol, conf]);
 
-  const history = useMemo(() => {
-    const r = rng(11);
-    return Array.from({ length: HIST }, (_, t) => base(t) + (r() - 0.5) * 1800);
-  }, []);
-
-  const z = conf === 80 ? 1.2816 : 1.96;
-  const fc = useMemo(() => Array.from({ length: h }, (_, k) => {
-    const t = HIST + k;
-    const mean = base(t);
-    const sd = mean * VOL[vol] * Math.sqrt(k + 1);
-    return { mean, lo: mean - z * sd, hi: mean + z * sd };
-  }), [h, vol, z]);
-
-  const last = history[HIST - 1];
-  const end = fc[fc.length - 1];
-  const change = (end.mean - last) / last;
+  const end = fc[h - 1];
+  const change = (end.mean - LAST) / LAST;
   const spread = (end.hi - end.lo) / end.mean;
   const budget = fc.reduce((a, p) => ({ mean: a.mean + p.mean * tonnes, lo: a.lo + p.lo * tonnes, hi: a.hi + p.hi * tonnes }), { mean: 0, lo: 0, hi: 0 });
 
-  // chart geometry
-  const narrow = boxW < 480;
-  const W = boxW, H = narrow ? 220 : 270, PL = 8, PR = 8, PT = 18, PB = 28;
-  const N = HIST + 12; // fixed x-scale so the chart doesn't jump
-  const all = [...history, ...fc.map((p) => p.hi), ...fc.map((p) => p.lo)];
-  const yMin = Math.min(...all) * 0.97, yMax = Math.max(...all) * 1.02;
+  /** 0 = edge of the range, 1 = most likely */
+  const bandColour = (v: number) => (isDark ? viridis(0.18 + 0.82 * v) : viridis(0.62 - 0.5 * v));
+
+  // Chart geometry; the axis leaves room for the widest range at this horizon
+  const narrow = W < 480;
+  const H = narrow ? 230 : 320, PL = narrow ? 36 : 44, PR = 10, PT = 20, PB = 32;
+  const [gh, gv, gz, yMin, yMax] = useGlide([
+    h, VOL[vol], Z[conf],
+    Math.min(...HISTORY, ...fc.map((p) => p.lo)) * 0.98,
+    Math.max(...HISTORY, ...fc.map((p) => p.hi)) * 1.02,
+  ]);
   const x = (i: number) => PL + (i / (N - 1)) * (W - PL - PR);
   const y = (v: number) => PT + (1 - (v - yMin) / (yMax - yMin)) * (H - PT - PB);
+  // Steps along the (gliding) horizon, starting at the last known price
+  const steps = Array.from({ length: 25 }, (_, i) => (i / 24) * gh);
+  const mean = (k: number) => { const w = Math.min(1, k); return LAST * (1 - w) + base(HIST - 1 + k) * w; };
+  const xy = (k: number, off: number) => `${x(HIST - 1 + k).toFixed(1)},${y(mean(k) + off * half(k, gv, gz)).toFixed(1)}`;
+  const band = (f: number) => [...steps.map((k) => xy(k, f)), ...steps.map((k) => xy(k, -f)).reverse()].join(' ');
+  const histPath = HISTORY.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  const ticks = [40, 45, 50, 55, 60, 65, 35, 30, 25].map((v) => v * 1000).filter((v) => v > yMin && v < yMax && y(v) > PT + 4);
 
-  const histPath = history.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const fcPath = [`M${x(HIST - 1)},${y(last)}`, ...fc.map((p, k) => `L${x(HIST + k).toFixed(1)},${y(p.mean).toFixed(1)}`)].join(' ');
-  const band = [
-    `${x(HIST - 1)},${y(last)}`,
-    ...fc.map((p, k) => `${x(HIST + k).toFixed(1)},${y(p.hi).toFixed(1)}`),
-    ...fc.map((p, k) => `${x(HIST + k).toFixed(1)},${y(p.lo).toFixed(1)}`).reverse(),
-  ].join(' ');
-
-  const onMove = (e: React.PointerEvent) => {
-    const r = svgRef.current!.getBoundingClientRect();
-    const px = ((e.clientX - r.left) / r.width) * W;
-    const i = Math.round(((px - PL) / (W - PL - PR)) * (N - 1));
+  const onMove = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.round((((e.clientX - r.left) - PL) / (W - PL - PR)) * (N - 1));
     setHover(i >= 0 && i < HIST + h ? i : null);
   };
+  const hv = hover === null || hover >= HIST + h ? null : hover < HIST
+    ? { value: HISTORY[hover], range: null, x: x(hover) }
+    : { value: fc[hover - HIST].mean, range: fc[hover - HIST], x: x(hover) };
 
-  const hv = hover === null ? null : hover < HIST
-    ? { label: monthLabel(hover - HIST + 1), value: history[hover], lo: null as number | null, hi: null as number | null, x: x(hover), y: y(history[hover]) }
-    : { label: monthLabel(hover - HIST + 1), value: fc[hover - HIST].mean, lo: fc[hover - HIST].lo, hi: fc[hover - HIST].hi, x: x(hover), y: y(fc[hover - HIST].mean) };
-
+  const months = `${h} month${h > 1 ? 's' : ''}`;
   let takeaway: string;
-  if (spread > 0.3) takeaway = `The range is wide (±${Math.round((spread / 2) * 100)}%). A cautious plan would stagger purchases or hedge part of the volume rather than commit everything at one price.`;
-  else if (change > 0.03) takeaway = `Prices are expected to rise about ${Math.round(change * 100)}% over ${h} months. Locking in part of the volume earlier could lower total cost.`;
-  else if (change < -0.03) takeaway = `Prices are expected to fall about ${Math.round(-change * 100)}% over ${h} months. Delaying non-urgent purchases could lower total cost.`;
-  else takeaway = `Prices look broadly stable over ${h} months, so timing matters less than volume. Budget near the expected figure with the range as a buffer.`;
+  if (spread > 0.3) takeaway = `The range is wide (±${Math.round((spread / 2) * 100)}%). A cautious plan would stagger purchases or hedge part of the volume instead of committing everything at one price.`;
+  else if (change > 0.03) takeaway = `Prices are expected to rise about ${Math.round(change * 100)}% over ${months}. Locking in part of the volume earlier could lower the total cost.`;
+  else if (change < -0.03) takeaway = `Prices are expected to fall about ${Math.round(-change * 100)}% over ${months}. Delaying non-urgent purchases could lower the total cost.`;
+  else takeaway = `Prices look broadly stable over ${months}, so timing matters less than volume. Budget near the expected figure and keep the range as a buffer.`;
 
   return (
-    <div className="grid lg:grid-cols-[1fr_300px] gap-6">
+    <div className="grid lg:grid-cols-[1fr_19rem] gap-x-10 gap-y-7">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-          <p className="text-sm text-fg font-medium">Commodity price, ₹ per tonne</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-faint">
-            <span className="flex items-center gap-1.5"><span className="w-3 h-px bg-fg/60" /> actual</span>
-            <span className="flex items-center gap-1.5"><span className="w-3 h-0 border-t-2 border-dashed border-accent" /> forecast</span>
-            <span className="flex items-center gap-1.5"><span className="w-3 h-2.5 rounded-sm bg-accent/20" /> {conf}% range</span>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-4">
+          <p className="text-body font-semibold text-fg">Commodity price, ₹ per tonne</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-cap text-muted">
+            <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 bg-fg" /> Actual</span>
+            <span className="flex items-center gap-1.5"><span className="w-4 h-0 border-t-2 border-dashed border-fg" /> Forecast</span>
+            <span className="flex items-center gap-1.5"><span className="w-4 h-2.5 rounded-sm" style={{ background: `linear-gradient(to right, ${[0, 0.5, 1].map((v) => bandColour(v)).join()})` }} /> {conf}% range</span>
           </div>
         </div>
-        <div className="relative rounded-xl border border-line bg-bg-sunk/60 overflow-hidden">
-          <div ref={boxRef} className="w-full">
+        <div ref={boxRef} className="relative">
           <svg
-            ref={svgRef}
-            viewBox={`0 0 ${W} ${H}`}
             width={W}
             height={H}
+            viewBox={`0 0 ${W} ${H}`}
             className="block w-full h-auto touch-pan-y select-none"
             onPointerMove={onMove}
             onPointerDown={onMove}
             onPointerLeave={() => setHover(null)}
             role="img"
-            aria-label={`Illustrative forecast: price expected to move from ${inr(last)} to ${inr(end.mean)} per tonne over ${h} months, ${conf}% range ${inr(end.lo)} to ${inr(end.hi)}.`}
+            aria-label={`Illustrative forecast: price expected to move from ${inr(LAST)} to ${inr(end.mean)} per tonne over ${months}, ${conf}% range ${inr(end.lo)} to ${inr(end.hi)}.`}
           >
-            {[0, 0.25, 0.5, 0.75, 1].map((f) => {
-              const v = yMin + f * (yMax - yMin);
-              return (
-                <g key={f}>
-                  <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke="var(--line)" />
-                  {f > 0 && f < 1 && <text x={PL + 2} y={y(v) - 4} fontSize="11" className="font-mono" fill="var(--faint)">{Math.round(v / 1000)}k</text>}
-                </g>
-              );
-            })}
-            {(narrow ? [0, 12, 24] : [0, 6, 12, 18, 24, 30]).map((i) => (
-              <text key={i} x={x(i)} y={H - 8} fontSize="11" className="font-mono" fill="var(--faint)" textAnchor={i === 0 ? 'start' : 'middle'}>{monthLabel(i - HIST + 1)}</text>
+            {ticks.map((v) => (
+              <g key={v}>
+                <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke="var(--line)" />
+                <text x={0} y={y(v) + 4} fontSize="13" fill="var(--faint)">{v / 1000}k</text>
+              </g>
             ))}
-            <rect x={x(HIST - 1)} y={PT} width={x(N - 1) - x(HIST - 1)} height={H - PT - PB} fill="var(--surface)" />
-            <line x1={x(HIST - 1)} x2={x(HIST - 1)} y1={PT} y2={H - PB} stroke="var(--line-strong)" strokeDasharray="3 3" />
-            <text x={x(HIST - 1) + 6} y={PT + 10} fontSize="11" className="font-mono" fill="var(--faint)">today</text>
-            <polygon points={band} fill="var(--accent)" opacity="0.16" style={{ transition: 'all .3s' }} />
-            <path d={histPath} fill="none" stroke="var(--fg)" strokeOpacity="0.6" strokeWidth="1.6" />
-            <path d={fcPath} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeDasharray="5 4" />
-            <circle cx={x(HIST - 1 + h)} cy={y(end.mean)} r="4" fill="var(--accent)" />
+            <line x1={PL} x2={W - PR} y1={H - PB} y2={H - PB} stroke="var(--line-strong)" />
+            {(narrow ? [0, 12] : [0, 6, 12, 18, 30]).map((i) => (
+              <text key={i} x={x(i)} y={H - 9} fontSize="13" fill="var(--faint)" textAnchor={i === 0 ? 'start' : 'middle'}>{monthLabel(i - HIST + 1)}</text>
+            ))}
+            {BANDS.map((f, i) => {
+              const v = 1 - f;
+              return <polygon key={f} points={band(f)} fill={bandColour(v)} opacity={isDark ? 0.2 + i * 0.075 : 0.16 + i * 0.05} />;
+            })}
+            <line x1={x(HIST - 1)} x2={x(HIST - 1)} y1={PT} y2={H - PB} stroke="var(--hot)" strokeOpacity="0.6" />
+            <text x={x(HIST - 1)} y={H - 9} fontSize="13" fontWeight="600" fill="var(--hot)" textAnchor="middle">Now</text>
+            <path d={histPath} fill="none" stroke="var(--fg)" strokeWidth="2" strokeLinejoin="round" />
+            <path d={`M${steps.map((k) => xy(k, 0)).join('L')}`} fill="none" stroke="var(--fg)" strokeWidth="2" strokeDasharray="5 5" />
+            <circle cx={x(HIST - 1)} cy={y(LAST)} r="5" fill="var(--hot)" stroke="var(--bg-elev)" strokeWidth="2" />
             {hv && (
               <g pointerEvents="none">
-                <line x1={hv.x} x2={hv.x} y1={PT} y2={H - PB} stroke="var(--faint)" strokeWidth="1" />
-                <circle cx={hv.x} cy={hv.y} r="4" fill="var(--bg-elev)" stroke={hover! < HIST ? 'var(--fg)' : 'var(--accent)'} strokeWidth="2" />
+                <line x1={hv.x} x2={hv.x} y1={PT} y2={H - PB} stroke="var(--fg)" strokeOpacity="0.5" />
+                {hv.range && [hv.range.hi, hv.range.lo].map((v) => <circle key={v} cx={hv.x} cy={y(v)} r="3" fill="var(--fg)" />)}
+                <circle cx={hv.x} cy={y(hv.value)} r="5" fill="var(--bg-elev)" stroke="var(--fg)" strokeWidth="2" />
               </g>
             )}
           </svg>
-          </div>
           {hv && (
             <div
-              className="pointer-events-none absolute top-3 rounded-lg border border-line-strong bg-bg-elev px-3 py-2 shadow-xl text-xs"
-              style={{ left: `${(hv.x / W) * 100}%`, transform: `translateX(${hv.x / W > 0.6 ? 'calc(-100% - 12px)' : '12px'})` }}
+              className="pointer-events-none absolute top-1 rounded-[12px] bg-fg px-3.5 py-2.5 text-cap leading-snug text-bg shadow-xl whitespace-nowrap"
+              style={{ left: hv.x, transform: `translateX(${hv.x / W > 0.55 ? 'calc(-100% - 12px)' : '12px'})` }}
             >
-              <p className="font-mono text-faint">{hv.label} · {hv.lo === null ? 'actual' : 'forecast'}</p>
-              <p className="mt-0.5 font-mono text-sm text-fg">{inr(hv.value)}</p>
-              {hv.lo !== null && <p className="font-mono text-faint">{inr(hv.lo)} – {inr(hv.hi!)}</p>}
+              <p className="opacity-75">{monthLabel(hover! - HIST + 1)}, {hv.range ? 'forecast' : 'actual'}</p>
+              <p className="text-base font-semibold">{inr(hv.value)}</p>
+              {hv.range && <p className="opacity-75">{inr(hv.range.lo)} to {inr(hv.range.hi)}</p>}
             </div>
           )}
         </div>
-
-        <div className="mt-4 grid sm:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-line p-4">
-            <p className="text-xs text-muted">Expected in {h} months</p>
-            <p className="mt-1 font-mono text-lg text-fg">{inr(end.mean)}</p>
-            <p className={`mt-0.5 font-mono text-xs ${change >= 0 ? 'text-warn' : 'text-accent'}`}>{change >= 0 ? '▲' : '▼'} {Math.abs(change * 100).toFixed(1)}% vs today</p>
-          </div>
-          <div className="rounded-xl border border-line p-4">
-            <p className="text-xs text-muted">Likely range ({conf}% confidence)</p>
-            <p className="mt-1 font-mono text-lg text-fg">{inrShort(end.lo)} – {inrShort(end.hi)}</p>
-            <p className="mt-0.5 font-mono text-xs text-faint">width ±{Math.round((spread / 2) * 100)}%</p>
-          </div>
-          <div className="rounded-xl border border-line p-4">
-            <p className="text-xs text-muted">Budget for {tonnes.toLocaleString('en-IN')} t/month</p>
-            <p className="mt-1 font-mono text-lg text-fg">{inrShort(budget.mean)}</p>
-            <p className="mt-0.5 font-mono text-xs text-faint">{inrShort(budget.lo)} – {inrShort(budget.hi)}</p>
-          </div>
-        </div>
       </div>
 
-      <div className="space-y-5">
-        <Slider id="fc-h" label="Forecast horizon" value={h} min={1} max={12} onChange={setH} fmt={(n) => `${n} month${n > 1 ? 's' : ''}`} />
-        <Segmented<Vol> label="Market conditions" value={vol} onChange={setVol} options={[{ v: 'calm', l: 'Calm' }, { v: 'normal', l: 'Normal' }, { v: 'volatile', l: 'Volatile' }]} />
-        <Segmented<80 | 95> label="How sure do you need to be?" value={conf} onChange={setConf} options={[{ v: 80, l: '80%' }, { v: 95, l: '95%' }]} />
+      <div className="space-y-5 lg:row-span-2">
+        <Slider id="fc-h" label="How far ahead" value={h} min={1} max={AHEAD} onChange={setH} fmt={(n) => `${n} month${n > 1 ? 's' : ''}`} />
         <Slider id="fc-t" label="Monthly purchase volume" value={tonnes} min={50} max={5000} step={50} onChange={setTonnes} fmt={(n) => `${n.toLocaleString('en-IN')} t`} />
+        <Segmented<Vol> label="Market conditions" value={vol} onChange={setVol} options={[{ v: 'calm', l: 'Calm' }, { v: 'normal', l: 'Normal' }, { v: 'volatile', l: 'Volatile' }]} />
+        <Segmented<80 | 95> label="How sure do you need to be?" value={conf} onChange={setConf} options={[{ v: 80, l: '80% sure' }, { v: 95, l: '95% sure' }]} />
+        <div className="hidden lg:block pt-2"><Takeaway title="What this means">{takeaway}</Takeaway></div>
+      </div>
 
-        <div className="rounded-xl border border-accent/30 bg-accent/[0.06] p-4">
-          <p className="flex items-center gap-2 text-xs font-medium text-accent"><Lightbulb size={14} /> What this means</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-fg/90" aria-live="polite">{takeaway}</p>
-        </div>
+      <div>
+        <dl className="grid sm:grid-cols-3 gap-x-8 border-t border-line">
+          {[
+            { k: `Expected in ${months}`, v: inr(end.mean), n: `${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change * 100).toFixed(1)}% on today` },
+            { k: `Likely range, ${conf}% sure`, v: `${Math.round(end.lo / 100) / 10}k to ${Math.round(end.hi / 100) / 10}k`, n: `Give or take ${Math.round((spread / 2) * 100)}%` },
+            { k: `Budget for ${tonnes.toLocaleString('en-IN')} t a month`, v: inrShort(budget.mean), n: `${inrShort(budget.lo)} to ${inrShort(budget.hi)}` },
+          ].map((s) => (
+            <div key={s.k} className="py-4 max-sm:border-b border-line max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:items-baseline gap-x-4">
+              <dt className="text-small text-muted">{s.k}</dt>
+              <dd className="sm:mt-2 max-sm:text-right"><span className="num text-[1.2rem] sm:text-[1.4rem] text-fg">{s.v}</span><span className="block mt-1.5 text-cap text-faint">{s.n}</span></dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-5 lg:hidden"><Takeaway title="What this means">{takeaway}</Takeaway></div>
       </div>
     </div>
   );
@@ -256,6 +283,15 @@ function ForecastDemo() {
 /* ─── Churn demo ────────────────────────────────────────────── */
 
 const PRODUCT_W = [0, 0.15, -1.0, 1.7, 2.8]; // index = number of products
+/** A fixed shuffle, so rising risk lights dots across the whole square */
+const ORDER = (() => {
+  const r = rng(77);
+  const a = Array.from({ length: 100 }, (_, i) => i);
+  for (let i = 99; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  const rank = Array<number>(100);
+  a.forEach((dot, i) => { rank[dot] = i; });
+  return rank;
+})();
 
 function ChurnDemo() {
   const [age, setAge] = useState(42);
@@ -268,71 +304,68 @@ function ChurnDemo() {
     { label: 'Age', w: 0.065 * (age - 38) },
     { label: 'Products held', w: PRODUCT_W[products] },
     { label: 'Activity', w: active ? -0.85 : 0.45 },
-    { label: 'Tenure', w: -0.06 * (tenure - 5) },
-    { label: 'Recent complaint', w: complaint ? 1.3 : -0.1 },
+    { label: 'Years with you', w: -0.06 * (tenure - 5) },
+    { label: 'Complaint', w: complaint ? 1.3 : -0.1 },
   ];
-  const zsum = -1.55 + parts.reduce((a, p) => a + p.w, 0);
-  const p = 1 / (1 + Math.exp(-zsum));
+  const p = 1 / (1 + Math.exp(1.55 - parts.reduce((a, q) => a + q.w, 0)));
   const pct = Math.round(p * 100);
-  const level = p >= 0.5 ? { t: 'High', c: 'text-danger', b: 'bg-danger' } : p >= 0.25 ? { t: 'Medium', c: 'text-warn', b: 'bg-warn' } : { t: 'Low', c: 'text-accent', b: 'bg-accent' };
-  const drivers = [...parts].sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).slice(0, 3);
+  const scale = Math.max(1.4, ...parts.map((q) => Math.abs(q.w))); // bars are relative to the strongest factor
+  const [shown] = useGlide([pct], 380);
+  const level = p >= 0.5 ? { t: 'High risk', c: 'text-danger' } : p >= 0.25 ? { t: 'Medium risk', c: 'text-warn' } : { t: 'Low risk', c: 'text-accent' };
 
   const action = p >= 0.5
-    ? 'Prioritise this customer: a personal call or tailored offer is likely worth the cost.'
+    ? 'Prioritise this customer: a personal call or a tailored offer is likely worth the cost.'
     : p >= 0.25
-      ? 'Worth watching: include in the next targeted retention campaign.'
-      : 'Low risk: no special action needed. Spend retention budget elsewhere.';
-
-  // gauge
-  const R = 70, C = Math.PI * R;
+      ? 'Worth watching: include them in the next targeted retention campaign.'
+      : 'No special action needed. Spend the retention budget elsewhere.';
 
   return (
-    <div className="grid lg:grid-cols-[300px_1fr] gap-6">
-      <div className="space-y-5">
-        <Slider id="ch-age" label="Customer age" value={age} min={18} max={80} onChange={setAge} fmt={(n) => `${n} yrs`} />
-        <Slider id="ch-ten" label="Years as a customer" value={tenure} min={0} max={10} onChange={setTenure} fmt={(n) => `${n} yr${n === 1 ? '' : 's'}`} />
-        <Segmented<number> label="Products held" value={products} onChange={setProducts} options={[1, 2, 3, 4].map((n) => ({ v: n, l: String(n) }))} />
-        <Segmented<string> label="Uses the account actively?" value={active ? 'y' : 'n'} onChange={(v) => setActive(v === 'y')} options={[{ v: 'y', l: 'Yes' }, { v: 'n', l: 'No' }]} />
-        <Segmented<string> label="Complaint in last 6 months?" value={complaint ? 'y' : 'n'} onChange={(v) => setComplaint(v === 'y')} options={[{ v: 'y', l: 'Yes' }, { v: 'n', l: 'No' }]} />
+    <div className="grid lg:grid-cols-[1fr_19rem] gap-x-10 gap-y-7">
+      <div className="grid grid-cols-[9.5rem_1fr] sm:grid-cols-[17rem_1fr] gap-x-5 sm:gap-x-10 items-center">
+        <div className="grid grid-cols-10 gap-[3px] sm:gap-1.5" role="img" aria-label={`${pct} of 100 dots lit: ${pct} in 100 customers like this one would leave`}>
+          {ORDER.map((rank, i) => (
+            <span
+              key={i}
+              className={`aspect-square rounded-full transition duration-500 ease-out-expo ${rank < pct ? 'bg-hot' : 'bg-line-strong scale-[0.72]'}`}
+              style={{ transitionDelay: `${(rank % 25) * 9}ms` }}
+            />
+          ))}
+        </div>
+        <div>
+          <p className="num text-[3.1rem] sm:text-7xl text-fg">{Math.round(shown)}<span className="text-[0.5em] text-muted">%</span></p>
+          <p className={`mt-2 text-lg font-semibold ${level.c}`}>{level.t}</p>
+          <p className="mt-1.5 text-small leading-snug text-muted max-w-[26ch]">About {pct} in 100 customers like this one would leave in the next year.</p>
+        </div>
       </div>
 
-      <div className="grid sm:grid-cols-[220px_1fr] gap-6 items-start">
-        <div className="rounded-xl border border-line bg-bg-sunk/60 p-5 text-center">
-          <svg viewBox="0 0 180 110" className="w-full max-w-[200px] mx-auto" role="img" aria-label={`Churn risk ${pct} percent, ${level.t}`}>
-            <path d={`M20,95 A${R},${R} 0 0 1 160,95`} fill="none" stroke="var(--line-strong)" strokeWidth="12" strokeLinecap="round" />
-            <path d={`M20,95 A${R},${R} 0 0 1 160,95`} fill="none" stroke="currentColor" className={level.c} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${C * p} ${C}`} style={{ transition: 'stroke-dasharray .4s ease' }} />
-            <text x="90" y="88" textAnchor="middle" fontSize="30" fontWeight="600" fill="var(--fg)">{pct}%</text>
-          </svg>
-          <p className="mt-1 text-xs text-muted">chance of leaving in the next year</p>
-          <p className={`mt-3 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs font-medium ${level.c}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${level.b}`} /> {level.t} risk
-          </p>
-        </div>
+      <div className="space-y-5 lg:row-span-2">
+        <Slider id="ch-age" label="Customer age" value={age} min={18} max={80} onChange={setAge} fmt={(n) => `${n} years`} />
+        <Slider id="ch-ten" label="Years as a customer" value={tenure} min={0} max={10} onChange={setTenure} fmt={(n) => `${n} year${n === 1 ? '' : 's'}`} />
+        <Segmented<number> label="Products held" value={products} onChange={setProducts} options={[1, 2, 3, 4].map((n) => ({ v: n, l: String(n) }))} />
+        <Segmented<string> label="Uses the account actively?" value={active ? 'y' : 'n'} onChange={(v) => setActive(v === 'y')} options={[{ v: 'y', l: 'Yes' }, { v: 'n', l: 'No' }]} />
+        <Segmented<string> label="Complained in the last 6 months?" value={complaint ? 'y' : 'n'} onChange={(v) => setComplaint(v === 'y')} options={[{ v: 'y', l: 'Yes' }, { v: 'n', l: 'No' }]} />
+      </div>
 
-        <div className="space-y-4">
-          <div>
-            <p className="text-xs text-muted mb-3">Biggest factors for this customer</p>
-            <ul className="space-y-2.5">
-              {drivers.map((d) => {
-                const up = d.w > 0;
-                const width = Math.min(100, Math.abs(d.w) * 35);
-                return (
-                  <li key={d.label} className="grid grid-cols-[110px_1fr_auto] items-center gap-3 text-[13px]">
-                    <span className="text-fg truncate">{d.label}</span>
-                    <span className="h-2 rounded-full bg-surface-hover overflow-hidden">
-                      <span className={`block h-full rounded-full ${up ? 'bg-danger/80' : 'bg-accent'}`} style={{ width: `${width}%`, transition: 'width .3s' }} />
-                    </span>
-                    <span className={`font-mono text-xs ${up ? 'text-danger' : 'text-accent'}`}>{up ? 'raises' : 'lowers'}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-          <div className="rounded-xl border border-accent/30 bg-accent/[0.06] p-4">
-            <p className="flex items-center gap-2 text-xs font-medium text-accent"><Lightbulb size={14} /> Suggested action</p>
-            <p className="mt-2 text-[13px] leading-relaxed text-fg/90" aria-live="polite">{action}</p>
-          </div>
-        </div>
+      <div>
+        <p className="mb-4 text-body font-semibold text-fg">What is driving this score</p>
+        <ul className="space-y-4 sm:space-y-3">
+          {parts.map((q) => {
+            const up = q.w > 0;
+            const size = Math.abs(q.w) / scale;
+            return (
+              <li key={q.label} className="grid grid-cols-[1fr_auto] sm:grid-cols-[9rem_1fr_4rem] items-center gap-x-3 gap-y-2.5 text-small">
+                <span className="text-fg">{q.label}</span>
+                <span className="relative h-2.5 max-sm:order-last max-sm:col-span-2" aria-hidden="true">
+                  <span className="absolute inset-y-[-4px] left-1/2 w-px bg-line-strong" />
+                  <span className="absolute inset-y-0 left-1/2 w-1/2 origin-left rounded-r-full bg-danger transition-transform duration-500 ease-out-expo" style={{ transform: `scaleX(${up ? size : 0})` }} />
+                  <span className="absolute inset-y-0 right-1/2 w-1/2 origin-right rounded-l-full bg-accent transition-transform duration-500 ease-out-expo" style={{ transform: `scaleX(${up ? 0 : size})` }} />
+                </span>
+                <span className="text-right text-muted">{Math.abs(q.w) < 0.05 ? 'neutral' : up ? 'raises' : 'lowers'}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-7"><Takeaway title="Suggested action">{action}</Takeaway></div>
       </div>
     </div>
   );
@@ -340,45 +373,48 @@ function ChurnDemo() {
 
 /* ─── Section ───────────────────────────────────────────────── */
 
+const TABS = [
+  { id: 'forecast', label: 'Price forecast', who: 'For finance and procurement' },
+  { id: 'churn', label: 'Churn risk', who: 'For sales and retention' },
+] as const;
+
 export default function Playground() {
-  const [tab, setTab] = useState<'forecast' | 'churn'>('forecast');
-  const tabs = [
-    { id: 'forecast' as const, label: 'Price forecast', who: 'For finance & procurement', icon: TrendingUp },
-    { id: 'churn' as const, label: 'Churn risk', who: 'For sales & retention', icon: Users },
-  ];
+  const [tab, setState] = useState<(typeof TABS)[number]['id']>('forecast');
+  const setTab = (id: typeof tab) => { if (id !== tab) withTransition('view', () => setState(id)); };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = tab === 'forecast' ? 'churn' : 'forecast';
+    setTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
   return (
-    <div className="reveal card overflow-hidden">
-      <div role="tablist" aria-label="Demos" className="grid grid-cols-2 border-b border-line">
-        {tabs.map((t, i) => {
-          const on = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              id={`tab-${t.id}`}
-              role="tab"
-              type="button"
-              aria-selected={on}
-              aria-controls={`panel-${t.id}`}
-              onClick={() => setTab(t.id)}
-              className={`relative flex items-center gap-3 px-3 sm:px-6 py-3.5 sm:py-4 text-left transition-colors ${i ? 'border-l border-line' : ''} ${on ? 'bg-bg-elev' : 'bg-surface hover:bg-surface-hover'}`}
-            >
-              <span className={`hidden sm:grid w-9 h-9 rounded-lg place-items-center border ${on ? 'border-accent/40 text-accent bg-accent/10' : 'border-line text-muted'}`}><t.icon size={17} strokeWidth={1.75} /></span>
-              <span>
-                <span className={`block text-sm font-medium ${on ? 'text-fg' : 'text-muted'}`}>{t.label}</span>
-                <span className="hidden sm:block font-mono text-[11px] text-faint">{t.who}</span>
-              </span>
-              {on && <span className="absolute left-0 right-0 bottom-0 h-0.5 bg-accent" aria-hidden="true" />}
-            </button>
-          );
-        })}
+    <div className="reveal panel overflow-hidden">
+      <div role="tablist" aria-label="Demos" onKeyDown={onKey} className="relative grid grid-cols-2 border-b border-line">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            id={`tab-${t.id}`}
+            role="tab"
+            type="button"
+            aria-selected={tab === t.id}
+            aria-controls="demo-panel"
+            tabIndex={tab === t.id ? 0 : -1}
+            onClick={() => setTab(t.id)}
+            className={`min-h-14 px-4 sm:px-8 py-3 sm:py-5 text-left transition-colors focus-visible:-outline-offset-4 ${tab === t.id ? 'text-fg' : 'text-muted hover:text-fg hover:bg-surface'}`}
+          >
+            <span className="block text-body sm:text-xl font-semibold">{t.label}</span>
+            <span className="hidden sm:block mt-0.5 text-small text-faint">{t.who}</span>
+          </button>
+        ))}
+        <span className={`absolute bottom-[-1px] left-0 w-1/2 h-0.5 bg-hot transition-transform duration-500 ease-out-expo ${tab === 'churn' ? 'translate-x-full' : ''}`} aria-hidden="true" />
       </div>
 
-      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="p-4 sm:p-7">
+      <div id="demo-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} key={tab} className="p-5 sm:p-8">
         {tab === 'forecast' ? <ForecastDemo /> : <ChurnDemo />}
       </div>
 
-      <p className="flex items-start gap-2 px-5 sm:px-7 py-3 border-t border-line bg-surface text-xs text-faint">
-        <Info size={13} className="mt-0.5 shrink-0" />
+      <p className="px-5 sm:px-8 py-4 border-t border-line text-cap leading-relaxed text-faint">
         Illustrative demos on synthetic data, simplified from my forecasting and churn projects. They show how the models are used; they are not client data or the production models.
       </p>
     </div>

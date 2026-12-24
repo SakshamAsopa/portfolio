@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react';
+import { Fragment, type CSSProperties, type ReactNode, type SVGProps } from 'react';
 
 /* lucide-react v1 dropped brand marks, so these two are inline. */
 export function GithubIcon(props: SVGProps<SVGSVGElement>) {
@@ -25,22 +25,29 @@ export function Logo({ className = '' }: { className?: string }) {
   );
 }
 
-export function SectionHeader({ index, label, title, lede }: { index: string; label: string; title: string; lede?: string }) {
+/**
+ * A headline that opens from narrow to wide, word by word. The motion is in index.css (`.open`):
+ * on load with `onLoad`, otherwise when the surrounding `.reveal` comes into view.
+ * Decorative markup: put the plain text on the parent with aria-label.
+ */
+export function Opening({ text, onLoad = false }: { text: string; onLoad?: boolean }) {
   return (
-    <header className="mb-12 sm:mb-16 max-w-2xl">
-      <p className="reveal font-mono text-xs text-accent mb-4 flex items-center gap-3">
-        <span>{index}</span>
-        <span className="h-px w-8 bg-line-strong" aria-hidden="true" />
-        <span className="text-muted">{label}</span>
-      </p>
-      <h2 className="reveal text-3xl sm:text-4xl md:text-[2.75rem] font-semibold tracking-[-0.035em] leading-[1.1] text-fg" style={{ '--d': '60ms' } as React.CSSProperties}>
-        {title}
+    <span aria-hidden="true" className={`open ${onLoad ? 'on-load' : ''}`}>
+      {text.split(' ').map((w, i) => (
+        <Fragment key={i}><span style={{ '--i': i } as CSSProperties}>{w}</span>{' '}</Fragment>
+      ))}
+    </span>
+  );
+}
+
+export function SectionHeader({ title, lede, className = '', children }: { title: string; lede?: string; className?: string; children?: ReactNode }) {
+  return (
+    <header className={`mb-12 sm:mb-16 ${className}`}>
+      <h2 aria-label={title} className="reveal-title display t-lg text-fg">
+        <Opening text={title} />
       </h2>
-      {lede && (
-        <p className="reveal mt-4 text-muted text-base leading-relaxed" style={{ '--d': '120ms' } as React.CSSProperties}>
-          {lede}
-        </p>
-      )}
+      {lede && <p className="reveal mt-5 max-w-[56ch] text-body sm:text-lg leading-relaxed text-muted">{lede}</p>}
+      {children}
     </header>
   );
 }
